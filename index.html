@@ -537,7 +537,7 @@ $("importFile").onchange = async e => {
   e.target.value = "";
 };
 /* 기기 간 동기화 (Firebase 인증 + Firestore) */
-let cloud = null, user = null, ready = false, unsubscribe = null, pushTimer = null;
+let cloud = null, user = null, ready = false, pulling = null, pushTimer = null;
 let meta = { owner: "", dirty: false };
 try { meta = { ...meta, ...JSON.parse(localStorage.getItem(KEY + ".sync") || "{}") }; } catch (e) {}
 function saveMeta() { try { localStorage.setItem(KEY + ".sync", JSON.stringify(meta)); } catch (e) {} }
@@ -560,11 +560,11 @@ async function push() {
 function apply(data) { state = data; save(); resetForm(); render(); }
 
 function onRemote(snap) {
-  if (snap.metadata.hasPendingWrites || snap.metadata.fromCache) return; // 서버 확인 값만 사용
   const remote = snap.exists() ? clean(JSON.parse(snap.data().json)) : null;
   const differs = remote && JSON.stringify(remote) !== JSON.stringify(clean(state));
   if (ready) {
-    if (differs && !meta.dirty) apply(remote);
+    if (meta.dirty) push();
+    else { if (differs) apply(remote); status("✅ 서버와 동기화됨"); }
     return;
   }
   if (meta.owner && meta.owner !== user.uid) { apply(defaults()); meta.dirty = false; }
@@ -582,6 +582,20 @@ function onRemote(snap) {
   if (upload) { meta.dirty = true; push(); } else { meta.dirty = false; status("✅ 서버와 동기화됨"); }
   saveMeta();
 }
+
+async function pull() {
+  if (!user || pulling === user.uid) return;
+  const id = pulling = user.uid;
+  const slow = setTimeout(() => status("응답이 늦어지고 있습니다. 네트워크와 Firestore 데이터베이스 생성 여부를 확인하세요.", true), 8000);
+  try {
+    const snap = await cloud.fs.getDoc(cloud.fs.doc(cloud.db, "planners", id));
+    if (user && user.uid === id) onRemote(snap);
+  } catch (e) { if (user && user.uid === id) status("불러오기 실패: " + (e.code || e.message), true); }
+  finally { clearTimeout(slow); if (pulling === id) pulling = null; }
+}
+// 다른 기기에서 바꾼 내용은 화면으로 돌아올 때 다시 불러옵니다.
+document.addEventListener("visibilitychange", () => { if (!document.hidden) pull(); });
+window.addEventListener("online", pull);
 
 function showAccount() {
   $("loginForm").hidden = !!user;
@@ -613,17 +627,15 @@ async function initSync() {
   status("동기화 서버에 연결 중…");
   try {
     const base = "https://www.gstatic.com/firebasejs/13.5.1/";
-    const [app, au, fs] = await Promise.all(["app", "auth", "firestore"].map(n => import(base + "firebase-" + n + ".js")));
+    const [app, au, fs] = await Promise.all(["app", "auth", "firestore-lite"].map(n => import(base + "firebase-" + n + ".js")));
     const instance = app.initializeApp(FIREBASE_CONFIG);
     cloud = { au, fs, auth: au.getAuth(instance), db: fs.getFirestore(instance) };
   } catch (e) { return status("동기화 서버에 연결하지 못했습니다: " + e.message, true); }
   cloud.au.onAuthStateChanged(cloud.auth, u => {
-    if (unsubscribe) unsubscribe();
-    unsubscribe = null; user = u; ready = false; clearTimeout(pushTimer); showAccount();
+    user = u; ready = false; pulling = null; clearTimeout(pushTimer); showAccount();
     if (!u) return status("로그인하면 다른 기기에서도 같은 내용을 볼 수 있습니다.");
     status("서버에서 불러오는 중…");
-    unsubscribe = cloud.fs.onSnapshot(cloud.fs.doc(cloud.db, "planners", u.uid), { includeMetadataChanges: true }, onRemote,
-      e => status("불러오기 실패: " + e.code, true));
+    pull();
   });
 }
 $("loginForm").onsubmit = e => { e.preventDefault(); signIn(false); };
