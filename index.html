@@ -1,0 +1,480 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>졸업 요건 플래너</title>
+<style>
+:root{color-scheme:light;--bg:#eeecf6;--card:#fff;--text:#3d3a4e;--sub:#8b879e;--line:#ebe9f3;--main:#8a6fc4;--deep:#7a5fb5;--plan:#d8cdf0;--ok:#2f8f6b;--warn:#c2476a}
+*{box-sizing:border-box}
+body{margin:0;padding:20px 14px;background:var(--bg);color:var(--text);font:14px/1.5 system-ui,-apple-system,"Malgun Gothic",sans-serif}
+.wrap{max-width:1180px;margin:0 auto}
+h1{font-size:20px;margin:0;font-weight:600}h2{font-size:15px;margin:0 0 12px;font-weight:600;letter-spacing:.03em}h3{font-size:13px;margin:0}
+header{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:14px}
+.card{background:var(--card);border-radius:6px;padding:18px;margin-bottom:14px;box-shadow:0 8px 24px rgba(90,70,140,.09)}
+input,select,button{font:inherit;color:inherit;background:#fff;border:1px solid var(--line);border-radius:4px;padding:5px 8px;min-width:0}
+button{cursor:pointer}button.primary{background:var(--main);border-color:var(--main);color:#fff}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.sub{color:var(--sub);font-size:12px}.ok{color:var(--ok)}.warn{color:var(--warn)}
+.reqs{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px}
+.req{border:1px solid var(--line);border-radius:6px;padding:10px}
+.req input{width:58px;padding:1px 4px}
+#total input{width:76px}
+.big{font-size:22px;font-weight:600;color:var(--deep)}
+.bar{display:flex;height:6px;background:var(--line);border-radius:5px;overflow:hidden;margin:6px 0}
+.bar i{background:var(--main)}.bar b{background:var(--plan)}
+
+.planner{display:grid;grid-template-columns:150px minmax(0,1fr) 300px;padding:0;overflow:hidden}
+.side{background:var(--main);color:#fff;padding:14px 0}
+.side button{background:none;border:0;color:#fff;border-radius:0}
+.side .year{display:flex;justify-content:space-between;align-items:center;padding:0 8px 10px}
+.months button{display:block;width:100%;text-align:left;padding:5px 20px;font-size:13px;opacity:.85}
+.months button.on{background:var(--deep);opacity:1;box-shadow:inset 3px 0 #fff}
+.calbox{padding:20px}.calbox h2{text-align:center}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px 2px;text-align:center}
+.cal span{font-size:12px;color:var(--sub)}
+.cal button{border:0;width:36px;height:36px;padding:0;margin:0 auto;border-radius:50%}
+.cal button.today{font-weight:700;color:var(--deep);text-decoration:underline}
+.cal button.has{background:var(--dot);color:#fff}
+.cal button.sel{box-shadow:0 0 0 2px var(--main)}
+.events{border-left:1px solid var(--line);padding:18px}
+.dot{width:8px;height:8px;border-radius:50%;background:var(--dot);flex:none}
+
+ul{list-style:none;padding:0;margin:8px 0 0}
+li{display:flex;gap:7px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+li .name{flex:1;min-width:0;overflow-wrap:anywhere}
+li.course{display:block}
+li.course select,li.course input[type=number]{font-size:12px;padding:2px 4px}
+li.course input[type=number]{width:64px}
+.tag{display:inline-block;background:var(--line);border-radius:10px;padding:0 8px;font-size:11px;margin-left:4px}
+.x{border:0;color:var(--sub);padding:2px 6px}
+.layout{display:grid;grid-template-columns:340px minmax(0,1fr);gap:14px;align-items:start}
+.tabs{display:flex;margin:-18px -18px 14px}
+.tabs button{flex:1;border:0;border-radius:0;padding:10px;background:var(--line)}
+.tabs button.on{background:var(--main);color:#fff}
+.sems{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.sems .card{margin:0;box-shadow:none;border:1px solid var(--line);padding:12px}
+label.check{display:flex;gap:5px;align-items:center;font-size:12px}
+@media (max-width:900px){
+.planner,.layout{grid-template-columns:minmax(0,1fr)}
+.months{display:grid;grid-template-columns:repeat(6,1fr)}.months button{padding:5px;text-align:center}
+.events{border-left:0;border-top:1px solid var(--line)}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>🎓 졸업 요건 플래너</h1>
+    <div class="row">
+      <button id="export">백업 저장</button>
+      <button id="importBtn">백업 불러오기</button>
+      <input type="file" id="importFile" accept=".json,application/json" hidden>
+    </div>
+  </header>
+
+  <section class="card planner">
+    <nav class="side">
+      <div class="year"><button id="prevY" aria-label="이전 해">‹</button><strong id="year"></strong><button id="nextY" aria-label="다음 해">›</button></div>
+      <div class="months" id="months"></div>
+    </nav>
+    <div class="calbox">
+      <h2 id="month"></h2>
+      <div class="cal" id="cal"></div>
+    </div>
+    <div class="events">
+      <form id="eventForm" class="row">
+        <input type="date" id="evDate" required style="flex:1 1 100%">
+        <input id="evTitle" placeholder="일정 (예: 수강신청)" required style="flex:1">
+        <button class="primary">+ 등록</button>
+      </form>
+      <h3 style="margin-top:14px" id="dayLabel"></h3>
+      <ul id="dayEvents"></ul>
+      <h3 style="margin-top:14px">다가오는 일정</h3>
+      <ul id="upcoming"></ul>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>평균 학점</h2>
+    <div class="reqs" id="gpa"></div>
+  </section>
+
+  <section class="card">
+    <h2>졸업 요건 현황</h2>
+    <div id="total"></div>
+    <div class="reqs" id="reqs"></div>
+    <div class="row" style="justify-content:space-between;margin-top:8px">
+      <label class="check sub"><input type="checkbox" id="overflow"> 다른 영역의 초과 학점을 일반선택으로 인정 (학칙 확인 필요)</label>
+      <span class="sub">진한 막대: 이수 완료 · 연한 막대: 예정 + 장바구니</span>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>교직이수 현황</h2>
+    <div id="teachSummary" style="margin-bottom:10px"></div>
+    <div class="reqs" id="teach"></div>
+    <div class="sub" style="margin-top:8px">100점 환산 점수를 비워두면 등급으로 추정합니다 (A+ 97, A0 92, B+ 87, B0 82, C+ 77, C0 72, D+ 67, D0 62, F 0). 정확한 값은 성적표 점수를 입력하세요.</div>
+  </section>
+
+  <div class="layout">
+    <div>
+      <section class="card">
+        <div class="tabs">
+          <button type="button" id="tabDone">이수한 강의</button>
+          <button type="button" id="tabCart">장바구니 담기</button>
+        </div>
+        <form id="courseForm" class="row">
+          <input id="cName" placeholder="과목명" required style="flex:1 1 100%">
+          <select id="cSem" style="flex:1 1 60%" aria-label="학기"></select>
+          <input id="cCredit" type="number" min="0" max="30" step="0.5" value="3" required style="width:66px" aria-label="학점">
+          <select id="cCat" style="flex:1 1 40%" aria-label="졸업 영역"></select>
+          <select id="cTeach" style="flex:1 1 40%" aria-label="교직 영역"></select>
+          <label class="check" style="flex:1 1 100%"><input type="checkbox" id="cBasic"> 전공 기본이수교과목</label>
+          <select id="cGrade" style="flex:1" aria-label="등급"></select>
+          <input id="cScore" type="number" min="0" max="100" step="0.1" placeholder="100점 점수(선택)" style="flex:1">
+          <button class="primary" id="cSubmit" style="flex:1 1 100%"></button>
+          <button type="button" id="cCancel" hidden style="flex:1 1 100%">수정 취소</button>
+        </form>
+      </section>
+      <section class="card">
+        <h2>🛒 수강 장바구니</h2>
+        <div class="sub" id="cartSum"></div>
+        <ul id="cart"></ul>
+      </section>
+    </div>
+
+    <section class="card">
+      <div class="row" style="justify-content:space-between;margin-bottom:10px">
+        <h2 style="margin:0">학기별 수강 과목</h2>
+        <button id="addSem">+ 학기 추가</button>
+      </div>
+      <div class="sems" id="sems"></div>
+    </section>
+  </div>
+</div>
+
+<script>
+const KEY = "gradPlanner.v1";
+const CATS = [["basic","기초교양",17],["majorReq","전공필수",21],["convergence","융합교양",11],
+  ["majorSel","전공선택",39],["field","계열교양",12],["free","일반선택",20]];
+const GRADES = {"A+":[4.5,97],"A0":[4,92],"B+":[3.5,87],"B0":[3,82],"C+":[2.5,77],"C0":[2,72],"D+":[1.5,67],"D0":[1,62],"F":[0,0],"P":null};
+const TEACH = [["theory","교직이론",6,12,"8과목 중 6과목"],["literacy","교직소양",4,8,"4과목 모두"],
+  ["field","학교현장실습",1,0,"교육실습 · 필수"],["service","교육봉사활동",1,0,"교육실습 · 필수"],["subject","교과교육",3,8,"3과목 8학점"]];
+const BASIC = ["basic","전공 기본이수교과목",7,21,"8과목 중 7과목"];
+const DOTS = ["#a98fe0","#7fd0d6","#f3c969","#ef9ab4","#8db8f2"];
+const COURSE_DEFAULT = { teach: "", basic: false, grade: "", score: "", sem: "", done: false };
+const $ = id => document.getElementById(id);
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const pad = n => String(n).padStart(2, "0");
+const ymd = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+
+function defaults() {
+  return {
+    total: 120, overflow: true,
+    req: Object.fromEntries(CATS.map(c => [c[0], c[2]])),
+    sems: [1,2,3,4].flatMap(y => [1,2].map(s => ({ id: y + "-" + s, name: y + "학년 " + s + "학기" }))),
+    courses: [], events: []
+  };
+}
+function clean(data) {
+  if (!data || !Array.isArray(data.courses) || !Array.isArray(data.events) || !Array.isArray(data.sems)) throw new Error("형식 오류");
+  const base = defaults();
+  return { ...base, ...data, req: { ...base.req, ...data.req }, courses: data.courses.map(c => ({ ...COURSE_DEFAULT, ...c })) };
+}
+let state = defaults();
+try { const saved = localStorage.getItem(KEY); if (saved) state = clean(JSON.parse(saved)); } catch (e) {}
+function save() {
+  try { localStorage.setItem(KEY, JSON.stringify(state)); }
+  catch (e) { alert("이 브라우저에는 저장할 수 없습니다. '백업 저장'을 이용하세요."); }
+}
+function update() { save(); render(); }
+
+function el(tag, props, ...kids) {
+  const node = Object.assign(document.createElement(tag), props || {});
+  node.append(...kids);
+  return node;
+}
+const delBtn = fn => el("button", { className: "x", textContent: "✕", title: "삭제", onclick: fn });
+const empty = text => el("li", { className: "sub", textContent: text });
+const catName = id => (CATS.find(c => c[0] === id) || [0, "기타"])[1];
+
+/* 학점 계산 */
+const passed = c => c.done && c.grade !== "F";
+const counts = c => !(c.done && c.grade === "F");
+const creditSum = l => l.reduce((s, c) => s + (Number(c.credit) || 0), 0);
+function weighted(list, value) {
+  let sum = 0, cr = 0;
+  list.forEach(c => { const v = c.done ? value(c) : null; if (v !== null) { sum += v * c.credit; cr += Number(c.credit); } });
+  return cr ? sum / cr : null;
+}
+const gpa = list => weighted(list, c => GRADES[c.grade] ? GRADES[c.grade][0] : null);
+const score100 = list => weighted(list, c => c.grade === "P" ? null : c.score !== "" ? Number(c.score) : GRADES[c.grade] ? GRADES[c.grade][1] : null);
+const gpaText = v => (v === null ? "-" : v.toFixed(2)) + " / 4.5";
+const isMajor = c => c.cat === "majorReq" || c.cat === "majorSel" || c.basic;
+const isTeaching = c => ["theory","literacy","field","service"].includes(c.teach);
+function tally(list) {
+  const sum = Object.fromEntries(CATS.map(c => [c[0], 0]));
+  list.forEach(c => { if (c.cat in sum) sum[c.cat] += Number(c.credit) || 0; });
+  if (state.overflow) CATS.forEach(([id]) => {
+    if (id !== "free") sum.free += Math.max(0, sum[id] - state.req[id]);
+  });
+  return sum;
+}
+const bar = (done, all, need) => {
+  const p = v => need > 0 ? Math.min(100, v / need * 100) : 100;
+  const d = el("i"), a = el("b");
+  d.style.width = p(done) + "%"; a.style.width = (p(all) - p(done)) + "%";
+  return el("div", { className: "bar" }, d, a);
+};
+const numInput = (value, fn) => el("input", { type: "number", min: 0, value, onchange: e => { fn(Math.max(0, Number(e.target.value) || 0)); update(); } });
+
+function renderReqs() {
+  const doneList = state.courses.filter(passed);
+  const done = tally(doneList), all = tally(state.courses.filter(counts));
+  const dT = creditSum(doneList), aT = creditSum(state.courses.filter(counts));
+  const allMet = dT >= state.total && CATS.every(([id]) => done[id] >= state.req[id]);
+  $("total").replaceChildren(
+    el("div", { className: "row" }, el("strong", { textContent: "총 이수 " + dT + " / " }),
+      numInput(state.total, v => state.total = v), el("span", { textContent: "학점" }),
+      el("span", { className: allMet ? "ok" : "sub", textContent: allMet ? "✅ 졸업 요건 충족" : "남은 학점 " + Math.max(0, state.total - dT) + " · 계획 포함 " + aT })),
+    bar(dT, aT, state.total));
+  const reqSum = CATS.reduce((s, [id]) => s + state.req[id], 0);
+  if (reqSum !== state.total) $("total").append(el("div", { className: "warn", textContent: "영역별 합계(" + reqSum + ")가 총 졸업학점과 다릅니다." }));
+  $("reqs").replaceChildren(...CATS.map(([id, name]) => {
+    const need = state.req[id], left = Math.max(0, need - done[id]), planLeft = Math.max(0, need - all[id]);
+    return el("div", { className: "req" },
+      el("h3", { textContent: name }),
+      el("div", { className: "row" }, el("span", { textContent: done[id] + " / " }), numInput(need, v => state.req[id] = v)),
+      bar(done[id], all[id], need),
+      el("div", { className: left ? "sub" : "ok", textContent: !left ? "✅ 충족" : "남음 " + left + (planLeft ? " · 더 담을 학점 " + planLeft : " · 계획상 충족") }));
+  }));
+}
+
+function statCard(title, big, note, cls) {
+  return el("div", { className: "req" }, el("h3", { textContent: title }),
+    el("div", { className: "big", textContent: big }), el("div", { className: cls || "sub", textContent: note }));
+}
+function renderGpa() {
+  const missing = state.courses.filter(c => c.done && !c.grade).length;
+  $("gpa").replaceChildren(
+    statCard("총 평균", gpaText(gpa(state.courses)), missing ? "등급 미입력 " + missing + "과목 제외" : "P 과목 제외, F 포함"),
+    ...state.sems.filter(s => gpa(state.courses.filter(c => c.sem === s.id)) !== null).map(s => {
+      const list = state.courses.filter(c => c.sem === s.id);
+      return statCard(s.name, gpaText(gpa(list)), "이수 " + creditSum(list.filter(passed)) + "학점");
+    }));
+}
+
+function renderTeach() {
+  let allMet = true;
+  const cards = [...TEACH, BASIC].map(([id, name, needN, needC, note]) => {
+    const list = state.courses.filter(c => id === "basic" ? c.basic : c.teach === id);
+    const done = list.filter(passed), plan = list.filter(counts);
+    const met = done.length >= needN && creditSum(done) >= needC;
+    const planMet = plan.length >= needN && creditSum(plan) >= needC;
+    if (!met) allMet = false;
+    const card = statCard(name, done.length + " / " + needN + "과목", note + (needC ? " · " + creditSum(done) + " / " + needC + "학점" : ""));
+    card.append(bar(Math.min(done.length / needN, needC ? creditSum(done) / needC : 1), Math.min(plan.length / needN, needC ? creditSum(plan) / needC : 1), 1),
+      el("div", { className: met ? "ok" : "sub", textContent: met ? "✅ 충족" : planMet ? "계획상 충족" : "미충족" }));
+    return card;
+  });
+  [["전공과목 평균", isMajor, 75], ["교직과목 평균", isTeaching, 80]].forEach(([name, filter, min]) => {
+    const list = state.courses.filter(filter);
+    const v = score100(list);
+    const est = list.some(c => c.done && c.score === "" && GRADES[c.grade]);
+    const met = v !== null && v >= min;
+    if (!met) allMet = false;
+    cards.push(statCard(name, (v === null ? "-" : v.toFixed(1)) + " / 100",
+      "기준 " + min + "점 이상 · " + (v === null ? "성적 없음" : (met ? "충족" : "미달") + (est ? " (추정 포함)" : "")),
+      v === null ? "sub" : met ? "ok" : "warn"));
+  });
+  $("teach").replaceChildren(...cards);
+  $("teachSummary").replaceChildren(el("strong", { className: allMet ? "ok" : "sub", textContent: allMet ? "✅ 입력 기준 교직이수 요건 충족" : "아직 충족하지 못한 요건이 있습니다." }));
+}
+
+/* 강의 입력 / 장바구니 / 학기 */
+let mode = "done", editing = null;
+function setMode(m) {
+  if (m !== mode && !editing) $("cSem").value = "";
+  mode = m;
+  $("tabDone").className = m === "done" ? "on" : "";
+  $("tabCart").className = m === "cart" ? "on" : "";
+  $("cGrade").hidden = $("cScore").hidden = m !== "done";
+  $("cSubmit").textContent = editing ? "수정 저장" : m === "done" ? "이수 강의 기록" : "장바구니에 담기";
+  $("cCancel").hidden = !editing;
+  fillSems();
+}
+function fillSems() {
+  const current = $("cSem").value;
+  const opts = state.sems.map(x => el("option", { value: x.id, textContent: x.name }));
+  if (mode === "cart") opts.unshift(el("option", { value: "", textContent: "학기 미정" }));
+  $("cSem").replaceChildren(...opts);
+  $("cSem").value = state.sems.some(s => s.id === current) ? current : mode === "cart" ? "" : state.sems[0].id;
+}
+function resetForm() {
+  editing = null;
+  $("cName").value = $("cScore").value = $("cGrade").value = $("cTeach").value = "";
+  $("cBasic").checked = false;
+  setMode(mode);
+}
+function startEdit(c) {
+  editing = c.id;
+  setMode(c.done ? "done" : "cart");
+  $("cName").value = c.name; $("cSem").value = c.sem; $("cCredit").value = c.credit; $("cCat").value = c.cat;
+  $("cTeach").value = c.teach; $("cBasic").checked = c.basic; $("cGrade").value = c.grade; $("cScore").value = c.score;
+  $("cName").focus();
+}
+function semSelect(course) {
+  const s = el("select", { title: "학기 이동", onchange: e => {
+    course.sem = e.target.value; if (!course.sem) course.done = false; update();
+  } }, el("option", { value: "", textContent: "학기 미정" }),
+    ...state.sems.map(x => el("option", { value: x.id, textContent: x.name })));
+  s.value = course.sem;
+  return s;
+}
+function gradeSelect(c) {
+  const s = el("select", { title: "등급", onchange: e => { c.grade = e.target.value; if (c.grade) c.done = true; update(); } },
+    el("option", { value: "", textContent: "등급" }), ...Object.keys(GRADES).map(g => el("option", { value: g, textContent: g })));
+  s.value = c.grade;
+  return s;
+}
+function courseItem(c, inSem) {
+  const top = el("div", { className: "row" });
+  if (inSem) top.append(el("input", { type: "checkbox", checked: c.done, title: "이수 완료", onchange: e => { c.done = e.target.checked; update(); } }));
+  const teach = TEACH.find(t => t[0] === c.teach);
+  const title = el("div", { className: "name" }, el("span", { textContent: c.name }));
+  if (teach) title.append(el("span", { className: "tag", textContent: teach[1] }));
+  title.append(el("div", { className: "sub", textContent: catName(c.cat) + " · " + c.credit + "학점" }));
+  top.append(title,
+    el("button", { className: "x", textContent: "✎", title: "수정", onclick: () => startEdit(c) }),
+    delBtn(() => { if (confirm("'" + c.name + "' 과목을 삭제할까요?")) { state.courses = state.courses.filter(x => x !== c); if (editing === c.id) resetForm(); update(); } }));
+  const basic = el("label", { className: "check" },
+    el("input", { type: "checkbox", checked: c.basic, onchange: e => { c.basic = e.target.checked; if (c.basic && !["majorReq","majorSel"].includes(c.cat)) c.cat = "majorSel"; update(); } }),
+    "기본이수");
+  const controls = el("div", { className: "row" }, basic, semSelect(c));
+  if (inSem) controls.append(gradeSelect(c));
+  if (inSem && c.done) controls.append(el("input", { type: "number", min: 0, max: 100, step: 0.1, value: c.score, placeholder: "점수", title: "100점 환산 점수",
+    onchange: e => { c.score = e.target.value === "" ? "" : Math.min(100, Math.max(0, Number(e.target.value))); update(); } }));
+  return el("li", { className: "course" }, top, controls);
+}
+function renderCourses() {
+  const cart = state.courses.filter(c => !c.done);
+  $("cartSum").textContent = "담은 과목 " + cart.length + "개 · " + creditSum(cart) + "학점";
+  $("cart").replaceChildren(...(cart.length ? cart.map(c => courseItem(c, false)) : [empty("담아둔 과목이 없습니다.")]));
+  fillSems();
+  $("sems").replaceChildren(...state.sems.map(s => {
+    const list = state.courses.filter(c => c.sem === s.id);
+    const head = el("div", { className: "row" }, el("h3", { textContent: s.name }),
+      el("span", { className: "sub", textContent: "이수 " + creditSum(list.filter(passed)) + " / " + creditSum(list) + "학점 · 평균 " + gpaText(gpa(list)) }));
+    if (s.extra) head.append(delBtn(() => {
+      if (!confirm("학기를 삭제할까요? 과목은 장바구니로 옮겨집니다.")) return;
+      list.forEach(c => { c.sem = ""; c.done = false; });
+      state.sems = state.sems.filter(x => x !== s); update();
+    }));
+    return el("div", { className: "card" }, head, el("ul", null, ...(list.length ? list.map(c => courseItem(c, true)) : [empty("과목 없음")])));
+  }));
+}
+
+/* 캘린더 */
+const today = () => ymd(new Date());
+let view = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+let selected = today();
+function dday(date) {
+  const utc = s => { const [y, m, d] = s.split("-").map(Number); return Date.UTC(y, m - 1, d); };
+  const n = Math.round((utc(date) - utc(today())) / 86400000);
+  return n === 0 ? "D-DAY" : n > 0 ? "D-" + n : "D+" + -n;
+}
+const colorOf = ev => DOTS[Math.max(0, state.events.indexOf(ev)) % DOTS.length];
+function eventItem(ev) {
+  const dot = el("i", { className: "dot" });
+  dot.style.background = colorOf(ev);
+  return el("li", null, dot,
+    el("div", { className: "name" }, el("div", { textContent: ev.title }), el("div", { className: "sub", textContent: ev.date + " · " + dday(ev.date) })),
+    delBtn(() => { state.events = state.events.filter(x => x !== ev); update(); }));
+}
+function renderCalendar() {
+  const y = view.getFullYear(), m = view.getMonth();
+  $("year").textContent = y;
+  $("month").textContent = (m + 1) + "월";
+  $("months").replaceChildren(...Array.from({ length: 12 }, (_, i) => el("button", {
+    type: "button", textContent: (i + 1) + "월", className: i === m ? "on" : "",
+    onclick: () => { view = new Date(y, i, 1); renderCalendar(); } })));
+  const cells = [..."일월화수목금토"].map(d => el("span", { textContent: d }));
+  for (let i = 0; i < view.getDay(); i++) cells.push(el("span"));
+  for (let d = 1, last = new Date(y, m + 1, 0).getDate(); d <= last; d++) {
+    const key = ymd(new Date(y, m, d));
+    const day = state.events.filter(e => e.date === key);
+    const b = el("button", {
+      type: "button", textContent: d, title: day.map(e => e.title).join(", "),
+      className: [key === today() && "today", key === selected && "sel", day.length && "has"].filter(Boolean).join(" "),
+      onclick: () => { selected = key; $("evDate").value = key; renderCalendar(); }
+    });
+    if (day.length) b.style.background = colorOf(day[0]);
+    cells.push(b);
+  }
+  $("cal").replaceChildren(...cells);
+  $("dayLabel").textContent = selected + " 일정";
+  const day = state.events.filter(e => e.date === selected);
+  $("dayEvents").replaceChildren(...(day.length ? day.map(eventItem) : [empty("일정 없음")]));
+  const next = state.events.filter(e => e.date >= today()).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5);
+  $("upcoming").replaceChildren(...(next.length ? next.map(eventItem) : [empty("예정된 일정 없음")]));
+}
+
+function render() { $("overflow").checked = state.overflow; renderGpa(); renderReqs(); renderTeach(); renderCourses(); renderCalendar(); }
+
+$("cCat").append(...CATS.map(([id, name]) => el("option", { value: id, textContent: name })));
+$("cTeach").append(el("option", { value: "", textContent: "교직 아님" }), ...TEACH.map(t => el("option", { value: t[0], textContent: t[1] })));
+$("cGrade").append(el("option", { value: "", textContent: "등급 선택" }), ...Object.keys(GRADES).map(g => el("option", { value: g, textContent: g })));
+$("evDate").value = selected;
+$("tabDone").onclick = () => setMode("done");
+$("tabCart").onclick = () => setMode("cart");
+$("cCancel").onclick = resetForm;
+$("cTeach").onchange = () => { const t = $("cTeach").value; if (t) $("cCat").value = t === "subject" ? "majorSel" : "free"; };
+$("cBasic").onchange = () => { if ($("cBasic").checked && !["majorReq","majorSel"].includes($("cCat").value)) $("cCat").value = "majorSel"; };
+$("courseForm").onsubmit = e => {
+  e.preventDefault();
+  const name = $("cName").value.trim();
+  if (!name) return;
+  const done = mode === "done";
+  const data = { name, cat: $("cCat").value, teach: $("cTeach").value, basic: $("cBasic").checked, credit: Number($("cCredit").value),
+    sem: $("cSem").value, done, grade: done ? $("cGrade").value : "", score: done && $("cScore").value !== "" ? Number($("cScore").value) : "" };
+  const old = state.courses.find(c => c.id === editing);
+  if (old) Object.assign(old, data); else state.courses.push({ id: uid(), ...data });
+  resetForm(); update(); $("cName").focus();
+};
+$("eventForm").onsubmit = e => {
+  e.preventDefault();
+  const title = $("evTitle").value.trim(), date = $("evDate").value;
+  if (!title || !date) return;
+  state.events.push({ id: uid(), date, title });
+  selected = date;
+  const [y, m] = date.split("-").map(Number);
+  view = new Date(y, m - 1, 1);
+  $("evTitle").value = ""; update();
+};
+$("prevY").onclick = () => { view.setFullYear(view.getFullYear() - 1); renderCalendar(); };
+$("nextY").onclick = () => { view.setFullYear(view.getFullYear() + 1); renderCalendar(); };
+$("overflow").onchange = e => { state.overflow = e.target.checked; update(); };
+$("addSem").onclick = () => {
+  const name = (prompt("학기 이름 (예: 2학년 여름 계절학기)") || "").trim();
+  if (name) { state.sems.push({ id: uid(), name, extra: true }); update(); }
+};
+$("export").onclick = () => {
+  const a = el("a", { href: URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: "application/json" })), download: "graduation-backup-" + today() + ".json" });
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+$("importBtn").onclick = () => $("importFile").click();
+$("importFile").onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const data = clean(JSON.parse(await file.text()));
+    if (confirm("현재 데이터를 백업 파일 내용으로 바꿀까요?")) { state = data; resetForm(); update(); }
+  } catch (err) { alert("올바른 백업 파일이 아닙니다."); }
+  e.target.value = "";
+};
+setMode("done");
+render();
+</script>
+</body>
+</html>
