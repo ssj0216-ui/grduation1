@@ -31,12 +31,15 @@ button{cursor:pointer}button.primary{background:var(--main);border-color:var(--m
 .months button{display:block;width:100%;text-align:left;padding:5px 20px;font-size:13px;opacity:.85}
 .months button.on{background:var(--deep);opacity:1;box-shadow:inset 3px 0 #fff}
 .calbox{padding:20px}.calbox h2{text-align:center}
-.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px 2px;text-align:center}
+.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:6px 0;text-align:center;user-select:none}
 .cal span{font-size:12px;color:var(--sub)}
-.cal button{border:0;width:36px;height:36px;padding:0;margin:0 auto;border-radius:50%}
-.cal button.today{font-weight:700;color:var(--deep);text-decoration:underline}
-.cal button.has{background:var(--dot);color:#fff}
-.cal button.sel{box-shadow:0 0 0 2px var(--main)}
+.cal button{border:0;background:none;height:36px;padding:0;border-radius:0;position:relative;z-index:0}
+.cal button.today{font-weight:700;text-decoration:underline}
+.cal button.has,.cal button.sel{color:#fff}
+.cal button.has::before,.cal button.sel::before{content:"";position:absolute;z-index:-1;top:0;bottom:0;left:0;right:0;background:var(--dot)}
+.cal button.sel::before{background:var(--deep)}
+.cal button.l::before{left:calc(50% - 18px);border-top-left-radius:18px;border-bottom-left-radius:18px}
+.cal button.r::before{right:calc(50% - 18px);border-top-right-radius:18px;border-bottom-right-radius:18px}
 .events{border-left:1px solid var(--line);padding:18px}
 .dot{width:8px;height:8px;border-radius:50%;background:var(--dot);flex:none}
 
@@ -54,6 +57,12 @@ li.course input[type=number]{width:64px}
 .tabs button.on{background:var(--main);color:#fff}
 .sems{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
 .sems .card{margin:0;box-shadow:none;border:1px solid var(--line);padding:12px}
+details.card summary{display:flex;gap:6px;flex-wrap:wrap;align-items:center;cursor:pointer;list-style:none}
+details.card summary::-webkit-details-marker{display:none}
+details.card summary::before{content:"▸";color:var(--main)}
+details.card[open] summary::before{content:"▾"}
+.sems{align-items:start}
+[hidden]{display:none!important}
 label.check{display:flex;gap:5px;align-items:center;font-size:12px}
 @media (max-width:900px){
 .planner,.layout{grid-template-columns:minmax(0,1fr)}
@@ -73,6 +82,19 @@ label.check{display:flex;gap:5px;align-items:center;font-size:12px}
     </div>
   </header>
 
+  <section class="card">
+    <form id="loginForm" class="row" hidden>
+      <strong>☁️ 기기 간 동기화</strong>
+      <input id="sid" placeholder="학번" autocomplete="username" required style="width:130px">
+      <input id="pw" type="password" placeholder="비밀번호 (6자 이상)" autocomplete="current-password" required minlength="6" style="width:170px">
+      <input id="pw2" type="password" placeholder="비밀번호 확인" autocomplete="new-password" hidden style="width:150px">
+      <button class="primary">로그인</button>
+      <button type="button" id="signup">처음 등록</button>
+    </form>
+    <div id="account" class="row" hidden><strong id="who"></strong><button id="logout">로그아웃</button></div>
+    <div id="syncStatus" class="sub">동기화 설정 전입니다. 지금은 이 브라우저에만 저장됩니다.</div>
+  </section>
+
   <section class="card planner">
     <nav class="side">
       <div class="year"><button id="prevY" aria-label="이전 해">‹</button><strong id="year"></strong><button id="nextY" aria-label="다음 해">›</button></div>
@@ -81,10 +103,12 @@ label.check{display:flex;gap:5px;align-items:center;font-size:12px}
     <div class="calbox">
       <h2 id="month"></h2>
       <div class="cal" id="cal"></div>
+      <div class="sub" style="text-align:center;margin-top:10px">시작일을 누른 뒤 종료일을 누르면 여러 날짜가 선택됩니다.</div>
     </div>
     <div class="events">
       <form id="eventForm" class="row">
-        <input type="date" id="evDate" required style="flex:1 1 100%">
+        <label class="check" style="flex:1 1 100%">시작 <input type="date" id="evDate" required style="flex:1"></label>
+        <label class="check" style="flex:1 1 100%">종료 <input type="date" id="evEnd" required style="flex:1"></label>
         <input id="evTitle" placeholder="일정 (예: 수강신청)" required style="flex:1">
         <button class="primary">+ 등록</button>
       </form>
@@ -114,7 +138,7 @@ label.check{display:flex;gap:5px;align-items:center;font-size:12px}
     <h2>교직이수 현황</h2>
     <div id="teachSummary" style="margin-bottom:10px"></div>
     <div class="reqs" id="teach"></div>
-    <div class="sub" style="margin-top:8px">100점 환산 점수를 비워두면 등급으로 추정합니다 (A+ 97, A0 92, B+ 87, B0 82, C+ 77, C0 72, D+ 67, D0 62, F 0). 정확한 값은 성적표 점수를 입력하세요.</div>
+    <div class="sub" style="margin-top:8px">등급을 고르면 점수가 자동 입력됩니다 (A+ 100, A0 94, B+ 89, B0 84, C+ 79, C0 74, D+ 69, D0 64, F 0). 성적표 점수가 다르면 직접 고치세요.</div>
   </section>
 
   <div class="layout">
@@ -132,7 +156,7 @@ label.check{display:flex;gap:5px;align-items:center;font-size:12px}
           <select id="cTeach" style="flex:1 1 40%" aria-label="교직 영역"></select>
           <label class="check" style="flex:1 1 100%"><input type="checkbox" id="cBasic"> 전공 기본이수교과목</label>
           <select id="cGrade" style="flex:1" aria-label="등급"></select>
-          <input id="cScore" type="number" min="0" max="100" step="0.1" placeholder="100점 점수(선택)" style="flex:1">
+          <input id="cScore" type="number" min="0" max="100" step="0.1" placeholder="100점 점수(자동)" style="flex:1">
           <button class="primary" id="cSubmit" style="flex:1 1 100%"></button>
           <button type="button" id="cCancel" hidden style="flex:1 1 100%">수정 취소</button>
         </form>
@@ -147,7 +171,7 @@ label.check{display:flex;gap:5px;align-items:center;font-size:12px}
     <section class="card">
       <div class="row" style="justify-content:space-between;margin-bottom:10px">
         <h2 style="margin:0">학기별 수강 과목</h2>
-        <button id="addSem">+ 학기 추가</button>
+        <div class="row"><button id="openAll">모두 펼치기</button><button id="closeAll">모두 접기</button><button id="addSem">+ 학기 추가</button></div>
       </div>
       <div class="sems" id="sems"></div>
     </section>
@@ -155,10 +179,19 @@ label.check{display:flex;gap:5px;align-items:center;font-size:12px}
 </div>
 
 <script>
+/* ▼ 동기화를 쓰려면 Firebase 콘솔에서 받은 값을 여기에 붙여넣으세요 */
+const FIREBASE_CONFIG = {
+  apiKey: "AIzaSyCwpRsTAmR982CTYYsFQ0PW5OkNZlvcMno",
+  authDomain: "graduation-b2115.firebaseapp.com",
+  projectId: "graduation-b2115",
+  appId: "1:269363396889:web:a95975c3c4b0ef9a728588"
+};
+/* ▲ */
 const KEY = "gradPlanner.v1";
 const CATS = [["basic","기초교양",17],["majorReq","전공필수",21],["convergence","융합교양",11],
   ["majorSel","전공선택",39],["field","계열교양",12],["free","일반선택",20]];
-const GRADES = {"A+":[4.5,97],"A0":[4,92],"B+":[3.5,87],"B0":[3,82],"C+":[2.5,77],"C0":[2,72],"D+":[1.5,67],"D0":[1,62],"F":[0,0],"P":null};
+const GRADES = {"A+":[4.5,100],"A0":[4,94],"B+":[3.5,89],"B0":[3,84],"C+":[2.5,79],"C0":[2,74],"D+":[1.5,69],"D0":[1,64],"F":[0,0],"P":null};
+const autoScore = g => GRADES[g] ? GRADES[g][1] : "";
 const TEACH = [["theory","교직이론",6,12,"8과목 중 6과목"],["literacy","교직소양",4,8,"4과목 모두"],
   ["field","학교현장실습",1,0,"교육실습 · 필수"],["service","교육봉사활동",1,0,"교육실습 · 필수"],["subject","교과교육",3,8,"3과목 8학점"]];
 const BASIC = ["basic","전공 기본이수교과목",7,21,"8과목 중 7과목"];
@@ -180,7 +213,7 @@ function defaults() {
 function clean(data) {
   if (!data || !Array.isArray(data.courses) || !Array.isArray(data.events) || !Array.isArray(data.sems)) throw new Error("형식 오류");
   const base = defaults();
-  return { ...base, ...data, req: { ...base.req, ...data.req }, courses: data.courses.map(c => ({ ...COURSE_DEFAULT, ...c })) };
+  return { ...base, ...data, req: { ...base.req, ...data.req }, courses: data.courses.map(c => { const x = { ...COURSE_DEFAULT, ...c }; if (x.done && x.score === "") x.score = autoScore(x.grade); return x; }) };
 }
 let state = defaults();
 try { const saved = localStorage.getItem(KEY); if (saved) state = clean(JSON.parse(saved)); } catch (e) {}
@@ -188,7 +221,7 @@ function save() {
   try { localStorage.setItem(KEY, JSON.stringify(state)); }
   catch (e) { alert("이 브라우저에는 저장할 수 없습니다. '백업 저장'을 이용하세요."); }
 }
-function update() { save(); render(); }
+function update() { save(); markDirty(); render(); }
 
 function el(tag, props, ...kids) {
   const node = Object.assign(document.createElement(tag), props || {});
@@ -281,11 +314,10 @@ function renderTeach() {
   [["전공과목 평균", isMajor, 75], ["교직과목 평균", isTeaching, 80]].forEach(([name, filter, min]) => {
     const list = state.courses.filter(filter);
     const v = score100(list);
-    const est = list.some(c => c.done && c.score === "" && GRADES[c.grade]);
     const met = v !== null && v >= min;
     if (!met) allMet = false;
     cards.push(statCard(name, (v === null ? "-" : v.toFixed(1)) + " / 100",
-      "기준 " + min + "점 이상 · " + (v === null ? "성적 없음" : (met ? "충족" : "미달") + (est ? " (추정 포함)" : "")),
+      "기준 " + min + "점 이상 · " + (v === null ? "성적 없음" : (met ? "충족" : "미달")),
       v === null ? "sub" : met ? "ok" : "warn"));
   });
   $("teach").replaceChildren(...cards);
@@ -294,6 +326,9 @@ function renderTeach() {
 
 /* 강의 입력 / 장바구니 / 학기 */
 let mode = "done", editing = null;
+let closed = new Set();
+try { closed = new Set(JSON.parse(localStorage.getItem(KEY + ".closed") || "[]")); } catch (e) {}
+function saveClosed() { try { localStorage.setItem(KEY + ".closed", JSON.stringify([...closed])); } catch (e) {} }
 function setMode(m) {
   if (m !== mode && !editing) $("cSem").value = "";
   mode = m;
@@ -333,7 +368,7 @@ function semSelect(course) {
   return s;
 }
 function gradeSelect(c) {
-  const s = el("select", { title: "등급", onchange: e => { c.grade = e.target.value; if (c.grade) c.done = true; update(); } },
+  const s = el("select", { title: "등급", onchange: e => { c.grade = e.target.value; c.score = autoScore(c.grade); if (c.grade) c.done = true; update(); } },
     el("option", { value: "", textContent: "등급" }), ...Object.keys(GRADES).map(g => el("option", { value: g, textContent: g })));
   s.value = c.grade;
   return s;
@@ -364,21 +399,33 @@ function renderCourses() {
   fillSems();
   $("sems").replaceChildren(...state.sems.map(s => {
     const list = state.courses.filter(c => c.sem === s.id);
-    const head = el("div", { className: "row" }, el("h3", { textContent: s.name }),
+    const head = el("summary", null, el("h3", { textContent: s.name }),
       el("span", { className: "sub", textContent: "이수 " + creditSum(list.filter(passed)) + " / " + creditSum(list) + "학점 · 평균 " + gpaText(gpa(list)) }));
-    if (s.extra) head.append(delBtn(() => {
+    if (s.extra) head.append(delBtn(e => {
+      e.preventDefault();
       if (!confirm("학기를 삭제할까요? 과목은 장바구니로 옮겨집니다.")) return;
       list.forEach(c => { c.sem = ""; c.done = false; });
       state.sems = state.sems.filter(x => x !== s); update();
     }));
-    return el("div", { className: "card" }, head, el("ul", null, ...(list.length ? list.map(c => courseItem(c, true)) : [empty("과목 없음")])));
+    const box = el("details", { className: "card", open: !closed.has(s.id) }, head, el("ul", null, ...(list.length ? list.map(c => courseItem(c, true)) : [empty("과목 없음")])));
+    box.ontoggle = () => { box.open ? closed.delete(s.id) : closed.add(s.id); saveClosed(); };
+    return box;
   }));
 }
 
 /* 캘린더 */
 const today = () => ymd(new Date());
 let view = new Date(new Date().getFullYear(), new Date().getMonth(), 1);
-let selected = today();
+let selStart = today(), selEnd = selStart, picking = false;
+const endOf = ev => ev.end || ev.date;
+function pick(key) {
+  if (picking && key !== selStart) {
+    [selStart, selEnd] = [selStart, key].sort(); picking = false;
+  } else { selStart = selEnd = key; picking = true; }
+  $("evDate").value = selStart; $("evEnd").value = selEnd;
+  renderCalendar();
+}
+const rangeText = (a, b) => a === b ? a : a + " ~ " + b;
 function dday(date) {
   const utc = s => { const [y, m, d] = s.split("-").map(Number); return Date.UTC(y, m - 1, d); };
   const n = Math.round((utc(date) - utc(today())) / 86400000);
@@ -389,7 +436,7 @@ function eventItem(ev) {
   const dot = el("i", { className: "dot" });
   dot.style.background = colorOf(ev);
   return el("li", null, dot,
-    el("div", { className: "name" }, el("div", { textContent: ev.title }), el("div", { className: "sub", textContent: ev.date + " · " + dday(ev.date) })),
+    el("div", { className: "name" }, el("div", { textContent: ev.title }), el("div", { className: "sub", textContent: rangeText(ev.date, endOf(ev)) + " · " + (ev.date <= today() && today() <= endOf(ev) && ev.date !== endOf(ev) ? "진행 중" : dday(ev.date)) })),
     delBtn(() => { state.events = state.events.filter(x => x !== ev); update(); }));
 }
 function renderCalendar() {
@@ -402,21 +449,26 @@ function renderCalendar() {
   const cells = [..."일월화수목금토"].map(d => el("span", { textContent: d }));
   for (let i = 0; i < view.getDay(); i++) cells.push(el("span"));
   for (let d = 1, last = new Date(y, m + 1, 0).getDate(); d <= last; d++) {
-    const key = ymd(new Date(y, m, d));
-    const day = state.events.filter(e => e.date === key);
+    const date = new Date(y, m, d), key = ymd(date);
+    const day = state.events.filter(e => e.date <= key && key <= endOf(e));
+    const sel = selStart <= key && key <= selEnd;
+    const from = sel ? selStart : day.length ? day[0].date : key;
+    const to = sel ? selEnd : day.length ? endOf(day[0]) : key;
     const b = el("button", {
       type: "button", textContent: d, title: day.map(e => e.title).join(", "),
-      className: [key === today() && "today", key === selected && "sel", day.length && "has"].filter(Boolean).join(" "),
-      onclick: () => { selected = key; $("evDate").value = key; renderCalendar(); }
+      className: [key === today() && "today", sel && "sel", day.length && "has",
+        (key === from || date.getDay() === 0 || d === 1) && "l",
+        (key === to || date.getDay() === 6 || d === last) && "r"].filter(Boolean).join(" "),
+      onclick: () => pick(key)
     });
-    if (day.length) b.style.background = colorOf(day[0]);
+    if (day.length) b.style.setProperty("--dot", colorOf(day[0]));
     cells.push(b);
   }
   $("cal").replaceChildren(...cells);
-  $("dayLabel").textContent = selected + " 일정";
-  const day = state.events.filter(e => e.date === selected);
+  $("dayLabel").textContent = rangeText(selStart, selEnd) + " 일정";
+  const day = state.events.filter(e => e.date <= selEnd && endOf(e) >= selStart);
   $("dayEvents").replaceChildren(...(day.length ? day.map(eventItem) : [empty("일정 없음")]));
-  const next = state.events.filter(e => e.date >= today()).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5);
+  const next = state.events.filter(e => endOf(e) >= today()).sort((a, b) => a.date.localeCompare(b.date)).slice(0, 5);
   $("upcoming").replaceChildren(...(next.length ? next.map(eventItem) : [empty("예정된 일정 없음")]));
 }
 
@@ -425,10 +477,17 @@ function render() { $("overflow").checked = state.overflow; renderGpa(); renderR
 $("cCat").append(...CATS.map(([id, name]) => el("option", { value: id, textContent: name })));
 $("cTeach").append(el("option", { value: "", textContent: "교직 아님" }), ...TEACH.map(t => el("option", { value: t[0], textContent: t[1] })));
 $("cGrade").append(el("option", { value: "", textContent: "등급 선택" }), ...Object.keys(GRADES).map(g => el("option", { value: g, textContent: g })));
-$("evDate").value = selected;
+$("evDate").value = $("evEnd").value = selStart;
+$("evDate").onchange = $("evEnd").onchange = e => {
+  const a = $("evDate"), b = $("evEnd");
+  if (!b.value || b.value < a.value) (e.target === a ? b : a).value = e.target.value;
+  if (!a.value || !b.value) return;
+  selStart = a.value; selEnd = b.value; picking = false; renderCalendar();
+};
 $("tabDone").onclick = () => setMode("done");
 $("tabCart").onclick = () => setMode("cart");
 $("cCancel").onclick = resetForm;
+$("cGrade").onchange = () => { $("cScore").value = autoScore($("cGrade").value); };
 $("cTeach").onchange = () => { const t = $("cTeach").value; if (t) $("cCat").value = t === "subject" ? "majorSel" : "free"; };
 $("cBasic").onchange = () => { if ($("cBasic").checked && !["majorReq","majorSel"].includes($("cCat").value)) $("cCat").value = "majorSel"; };
 $("courseForm").onsubmit = e => {
@@ -440,14 +499,15 @@ $("courseForm").onsubmit = e => {
     sem: $("cSem").value, done, grade: done ? $("cGrade").value : "", score: done && $("cScore").value !== "" ? Number($("cScore").value) : "" };
   const old = state.courses.find(c => c.id === editing);
   if (old) Object.assign(old, data); else state.courses.push({ id: uid(), ...data });
+  closed.delete(data.sem); saveClosed();
   resetForm(); update(); $("cName").focus();
 };
 $("eventForm").onsubmit = e => {
   e.preventDefault();
-  const title = $("evTitle").value.trim(), date = $("evDate").value;
-  if (!title || !date) return;
-  state.events.push({ id: uid(), date, title });
-  selected = date;
+  const title = $("evTitle").value.trim(), date = $("evDate").value, end = $("evEnd").value;
+  if (!title || !date || !end) return;
+  state.events.push({ id: uid(), date, end, title });
+  selStart = date; selEnd = end; picking = false;
   const [y, m] = date.split("-").map(Number);
   view = new Date(y, m - 1, 1);
   $("evTitle").value = ""; update();
@@ -455,14 +515,17 @@ $("eventForm").onsubmit = e => {
 $("prevY").onclick = () => { view.setFullYear(view.getFullYear() - 1); renderCalendar(); };
 $("nextY").onclick = () => { view.setFullYear(view.getFullYear() + 1); renderCalendar(); };
 $("overflow").onchange = e => { state.overflow = e.target.checked; update(); };
+$("openAll").onclick = () => { closed.clear(); saveClosed(); renderCourses(); };
+$("closeAll").onclick = () => { closed = new Set(state.sems.map(s => s.id)); saveClosed(); renderCourses(); };
 $("addSem").onclick = () => {
   const name = (prompt("학기 이름 (예: 2학년 여름 계절학기)") || "").trim();
   if (name) { state.sems.push({ id: uid(), name, extra: true }); update(); }
 };
-$("export").onclick = () => {
-  const a = el("a", { href: URL.createObjectURL(new Blob([JSON.stringify(state, null, 2)], { type: "application/json" })), download: "graduation-backup-" + today() + ".json" });
+function download(data, label) {
+  const a = el("a", { href: URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })), download: "graduation-" + label + "-" + today() + ".json" });
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-};
+}
+$("export").onclick = () => download(state, "backup");
 $("importBtn").onclick = () => $("importFile").click();
 $("importFile").onchange = async e => {
   const file = e.target.files[0];
@@ -473,8 +536,110 @@ $("importFile").onchange = async e => {
   } catch (err) { alert("올바른 백업 파일이 아닙니다."); }
   e.target.value = "";
 };
+/* 기기 간 동기화 (Firebase 인증 + Firestore) */
+let cloud = null, user = null, ready = false, unsubscribe = null, pushTimer = null;
+let meta = { owner: "", dirty: false };
+try { meta = { ...meta, ...JSON.parse(localStorage.getItem(KEY + ".sync") || "{}") }; } catch (e) {}
+function saveMeta() { try { localStorage.setItem(KEY + ".sync", JSON.stringify(meta)); } catch (e) {} }
+const status = (text, warn) => { $("syncStatus").textContent = text; $("syncStatus").className = warn ? "warn" : "sub"; };
+
+function markDirty() {
+  if (!user) return;
+  meta.dirty = true; saveMeta();
+  clearTimeout(pushTimer); pushTimer = setTimeout(push, 500);
+}
+async function push() {
+  if (!user || !ready) return;
+  const json = JSON.stringify(state), id = user.uid;
+  status("저장 중…");
+  try {
+    await cloud.fs.setDoc(cloud.fs.doc(cloud.db, "planners", id), { json, updated: cloud.fs.serverTimestamp() });
+    if (user && user.uid === id && JSON.stringify(state) === json) { meta.dirty = false; saveMeta(); status("✅ 서버에 저장됨"); }
+  } catch (e) { status("서버 저장 실패: " + (e.code || e.message), true); }
+}
+function apply(data) { state = data; save(); resetForm(); render(); }
+
+function onRemote(snap) {
+  if (snap.metadata.hasPendingWrites || snap.metadata.fromCache) return; // 서버 확인 값만 사용
+  const remote = snap.exists() ? clean(JSON.parse(snap.data().json)) : null;
+  const differs = remote && JSON.stringify(remote) !== JSON.stringify(clean(state));
+  if (ready) {
+    if (differs && !meta.dirty) apply(remote);
+    return;
+  }
+  if (meta.owner && meta.owner !== user.uid) { apply(defaults()); meta.dirty = false; }
+  const mine = meta.owner === user.uid;
+  const hasLocal = state.courses.length || state.events.length;
+  let upload = !remote;
+  if (remote && differs) {
+    if (hasLocal && (!mine || meta.dirty)) {
+      upload = confirm("이 기기와 서버의 내용이 다릅니다.\n확인: 이 기기 내용을 서버에 덮어쓰기\n취소: 서버 내용 불러오기\n(버려지는 쪽은 백업 파일로 내려받습니다)");
+      download(upload ? remote : state, "replaced");
+    }
+    if (!upload) apply(remote);
+  }
+  ready = true; meta.owner = user.uid;
+  if (upload) { meta.dirty = true; push(); } else { meta.dirty = false; status("✅ 서버와 동기화됨"); }
+  saveMeta();
+}
+
+function showAccount() {
+  $("loginForm").hidden = !!user;
+  $("account").hidden = !user;
+  if (user) $("who").textContent = "☁️ " + user.email.split("@")[0] + " 님";
+}
+const AUTH_ERRORS = {
+  "auth/invalid-credential": "학번 또는 비밀번호가 맞지 않습니다.",
+  "auth/email-already-in-use": "이미 등록된 학번입니다. 로그인해 주세요.",
+  "auth/weak-password": "비밀번호는 6자 이상이어야 합니다.",
+  "auth/operation-not-allowed": "Firebase 콘솔에서 이메일/비밀번호 로그인을 켜 주세요.",
+  "auth/network-request-failed": "네트워크 연결을 확인해 주세요."
+};
+async function signIn(create) {
+  const id = $("sid").value.trim().toLowerCase(), pw = $("pw").value;
+  if (!/^[a-z0-9]{4,20}$/.test(id)) return status("학번은 영문·숫자 4~20자로 입력하세요.", true);
+  if (pw.length < 6) return status(AUTH_ERRORS["auth/weak-password"], true);
+  if (create && $("pw2").hidden) { $("pw2").hidden = false; $("pw2").focus(); return status("비밀번호를 한 번 더 입력하고 '처음 등록'을 누르세요."); }
+  if (create && $("pw2").value !== pw) return status("비밀번호 확인이 일치하지 않습니다.", true);
+  status("확인 중…");
+  try {
+    const fn = create ? cloud.au.createUserWithEmailAndPassword : cloud.au.signInWithEmailAndPassword;
+    await fn(cloud.auth, id + "@planner.example.com", pw);
+    $("pw").value = $("pw2").value = ""; $("pw2").hidden = true;
+  } catch (e) { status(AUTH_ERRORS[e.code] || "오류: " + (e.code || e.message), true); }
+}
+async function initSync() {
+  if (!FIREBASE_CONFIG.apiKey) return;
+  status("동기화 서버에 연결 중…");
+  try {
+    const base = "https://www.gstatic.com/firebasejs/13.5.1/";
+    const [app, au, fs] = await Promise.all(["app", "auth", "firestore"].map(n => import(base + "firebase-" + n + ".js")));
+    const instance = app.initializeApp(FIREBASE_CONFIG);
+    cloud = { au, fs, auth: au.getAuth(instance), db: fs.getFirestore(instance) };
+  } catch (e) { return status("동기화 서버에 연결하지 못했습니다: " + e.message, true); }
+  cloud.au.onAuthStateChanged(cloud.auth, u => {
+    if (unsubscribe) unsubscribe();
+    unsubscribe = null; user = u; ready = false; clearTimeout(pushTimer); showAccount();
+    if (!u) return status("로그인하면 다른 기기에서도 같은 내용을 볼 수 있습니다.");
+    status("서버에서 불러오는 중…");
+    unsubscribe = cloud.fs.onSnapshot(cloud.fs.doc(cloud.db, "planners", u.uid), { includeMetadataChanges: true }, onRemote,
+      e => status("불러오기 실패: " + e.code, true));
+  });
+}
+$("loginForm").onsubmit = e => { e.preventDefault(); signIn(false); };
+$("signup").onclick = () => signIn(true);
+$("logout").onclick = async () => {
+  if (meta.dirty && !confirm("서버에 저장되지 않은 변경이 있습니다. 로그아웃하면 사라집니다. 계속할까요?")) return;
+  const loaded = ready;
+  await cloud.au.signOut(cloud.auth);
+  if (loaded) { // 공용 PC를 위해 이 기기의 내용은 지움
+    meta = { owner: "", dirty: false }; saveMeta(); apply(defaults());
+  }
+};
+
 setMode("done");
 render();
+initSync();
 </script>
 </body>
 </html>
