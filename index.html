@@ -57,6 +57,7 @@ li.course input[type=number]{width:64px}
 .tabs button.on{background:var(--main);color:#fff}
 .sems{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
 .sems .card{margin:0;box-shadow:none;border:1px solid var(--line);padding:12px}
+.add-sem-box{background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:10px;margin-bottom:10px}
 details.card summary{display:flex;gap:6px;flex-wrap:wrap;align-items:center;cursor:pointer;list-style:none}
 details.card summary::-webkit-details-marker{display:none}
 details.card summary::before{content:"▸";color:var(--main)}
@@ -127,6 +128,10 @@ label.check{display:flex;gap:5px;align-items:center;font-size:12px}
 
   <section class="card">
     <h2>졸업 요건 현황</h2>
+    <div class="row" style="margin-bottom:10px">
+      <label class="check"><input type="checkbox" id="hasDouble"> 복수전공 있음</label>
+      <label class="check"><input type="checkbox" id="hasMinor"> 부전공 있음</label>
+    </div>
     <div id="total"></div>
     <div class="reqs" id="reqs"></div>
     <div class="row" style="justify-content:space-between;margin-top:8px">
@@ -155,6 +160,11 @@ label.check{display:flex;gap:5px;align-items:center;font-size:12px}
           <label class="check"><input id="cCredit" type="number" min="0" max="30" step="0.5" value="3" required style="width:60px" aria-label="학점"> 학점</label>
           <select id="cCat" style="flex:1 1 40%" aria-label="졸업 영역"></select>
           <select id="cTeach" style="flex:1 1 40%" aria-label="교직 영역"></select>
+          <div class="row" style="flex:1 1 100%;gap:12px">
+            <label class="check"><input type="checkbox" id="majMain"> 본전공</label>
+            <label class="check"><input type="checkbox" id="majDouble"> 복수전공</label>
+            <label class="check"><input type="checkbox" id="majMinor"> 부전공</label>
+          </div>
           <label class="check" style="flex:1 1 100%"><input type="checkbox" id="cBasic"> 전공 기본이수교과목</label>
           <select id="cGrade" style="flex:1" aria-label="등급"></select>
           <input id="cScore" type="number" min="0" max="100" step="0.1" placeholder="100점 점수(자동)" style="flex:1">
@@ -174,6 +184,23 @@ label.check{display:flex;gap:5px;align-items:center;font-size:12px}
         <h2 style="margin:0">학기별 수강 과목</h2>
         <div class="row"><button id="openAll">모두 펼치기</button><button id="closeAll">모두 접기</button><button id="addSem">+ 학기 추가</button></div>
       </div>
+      <form id="addSemForm" class="add-sem-box row" hidden>
+        <select id="semYear" aria-label="학년">
+          <option value="1">1학년</option>
+          <option value="2">2학년</option>
+          <option value="3">3학년</option>
+          <option value="4">4학년</option>
+          <option value="5">5학년</option>
+        </select>
+        <select id="semTerm" aria-label="학기 구분">
+          <option value="summer">여름 계절학기</option>
+          <option value="winter">겨울 계절학기</option>
+          <option value="custom">직접 입력</option>
+        </select>
+        <input id="semCustom" placeholder="학기 이름 입력" style="flex:1;min-width:140px" hidden>
+        <button type="submit" class="primary">추가</button>
+        <button type="button" id="semCancel">취소</button>
+      </form>
       <div class="sems" id="sems"></div>
     </section>
   </div>
@@ -197,7 +224,9 @@ const TEACH = [["theory","교직이론",6,12,"8과목 중 6과목"],["literacy",
   ["field","학교현장실습",1,0,"교육실습 · 필수"],["service","교육봉사활동",1,0,"교육실습 · 필수"],["subject","교과교육",3,8,"3과목 8학점"]];
 const BASIC = ["basic","전공 기본이수교과목",7,21,"8과목 중 7과목"];
 const DOTS = ["#a98fe0","#7fd0d6","#f3c969","#ef9ab4","#8db8f2"];
-const COURSE_DEFAULT = { teach: "", basic: false, grade: "", score: "", sem: "", done: false };
+const MAJOR_CATS = ["majorReq","majorSel"];
+const EXTRA = [["double","복수전공","hasDouble","doubleNeed","majDouble"],["minor","부전공","hasMinor","minorNeed","majMinor"]];
+const COURSE_DEFAULT = { major: "", teach: "", basic: false, grade: "", score: "", sem: "", done: false };
 const $ = id => document.getElementById(id);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const pad = n => String(n).padStart(2, "0");
@@ -205,7 +234,7 @@ const ymd = d => d.getFullYear() + "-" + pad(d.getMonth() + 1) + "-" + pad(d.get
 
 function defaults() {
   return {
-    total: 120, overflow: true,
+    total: 120, overflow: true, hasDouble: false, hasMinor: false, doubleNeed: 30, minorNeed: 20,
     req: Object.fromEntries(CATS.map(c => [c[0], c[2]])),
     sems: [1,2,3,4].flatMap(y => [1,2].map(s => ({ id: y + "-" + s, name: y + "학년 " + s + "학기" }))),
     courses: [], events: []
@@ -232,6 +261,22 @@ function el(tag, props, ...kids) {
 const delBtn = fn => el("button", { className: "x", textContent: "✕", title: "삭제", onclick: fn });
 const empty = text => el("li", { className: "sub", textContent: text });
 const catName = id => (CATS.find(c => c[0] === id) || [0, "기타"])[1];
+
+/* 학기 정렬 (1학기 < 여름 계절학기 < 2학기 < 겨울 계절학기) */
+function semOrder(s) {
+  const m = String(s.name).match(/(\d+)\s*학년/);
+  const y = m ? Number(m[1]) : 99;
+  const n = s.name;
+  let t = 5;
+  if (/1학기/.test(n)) t = 1;
+  else if (/여름/.test(n)) t = 2;
+  else if (/2학기/.test(n)) t = 3;
+  else if (/겨울/.test(n)) t = 4;
+  return y * 10 + t;
+}
+function sortSems() {
+  state.sems.sort((a, b) => semOrder(a) - semOrder(b));
+}
 
 /* 학점 계산 */
 const passed = c => c.done && c.grade !== "F";
@@ -267,7 +312,9 @@ function renderReqs() {
   const doneList = state.courses.filter(passed);
   const done = tally(doneList), all = tally(state.courses.filter(counts));
   const dT = creditSum(doneList), aT = creditSum(state.courses.filter(counts));
-  const allMet = dT >= state.total && CATS.every(([id]) => done[id] >= state.req[id]);
+  const extras = EXTRA.filter(x => state[x[2]]).map(([id, name, , needKey]) => ({ name, needKey, need: state[needKey],
+    done: creditSum(doneList.filter(c => c.major === id)), all: creditSum(state.courses.filter(c => counts(c) && c.major === id)) }));
+  const allMet = dT >= state.total && CATS.every(([id]) => done[id] >= state.req[id]) && extras.every(x => x.done >= x.need);
   $("total").replaceChildren(
     el("div", { className: "row" }, el("strong", { textContent: "총 이수 " + dT + " / " }),
       numInput(state.total, v => state.total = v), el("span", { textContent: "학점" }),
@@ -281,6 +328,13 @@ function renderReqs() {
       el("h3", { textContent: name }),
       el("div", { className: "row" }, el("span", { textContent: done[id] + " / " }), numInput(need, v => state.req[id] = v)),
       bar(done[id], all[id], need),
+      el("div", { className: left ? "sub" : "ok", textContent: !left ? "✅ 충족" : "남음 " + left + (planLeft ? " · 더 담을 학점 " + planLeft : " · 계획상 충족") }));
+  }));
+  $("reqs").append(...extras.map(x => {
+    const left = Math.max(0, x.need - x.done), planLeft = Math.max(0, x.need - x.all);
+    return el("div", { className: "req" }, el("h3", { textContent: x.name }),
+      el("div", { className: "row" }, el("span", { textContent: x.done + " / " }), numInput(x.need, v => state[x.needKey] = v)),
+      bar(x.done, x.all, x.need),
       el("div", { className: left ? "sub" : "ok", textContent: !left ? "✅ 충족" : "남음 " + left + (planLeft ? " · 더 담을 학점 " + planLeft : " · 계획상 충족") }));
   }));
 }
@@ -347,10 +401,26 @@ function fillSems() {
   $("cSem").replaceChildren(...opts);
   $("cSem").value = state.sems.some(s => s.id === current) ? current : mode === "cart" ? "" : state.sems[0].id;
 }
+const majorOf = c => c.major || (MAJOR_CATS.includes(c.cat) ? "main" : "");
+// 복수전공·부전공 과목은 본전공 영역과 기본이수에 넣지 않습니다.
+function setMajor(course, value) {
+  course.major = value === "main" ? "" : value;
+  if (value === "double" || value === "minor") { course.cat = "free"; course.basic = false; state[EXTRA.find(x => x[0] === value)[2]] = true; }
+  else if (value === "main") { if (!MAJOR_CATS.includes(course.cat)) course.cat = "majorSel"; }
+  else { if (MAJOR_CATS.includes(course.cat)) course.cat = "free"; course.basic = false; }
+}
+const formMajor = () => $("majDouble").checked ? "double" : $("majMinor").checked ? "minor" : $("majMain").checked ? "main" : "";
+function showMajor(value) {
+  $("majMain").checked = value === "main"; $("majDouble").checked = value === "double"; $("majMinor").checked = value === "minor";
+  const extra = value === "double" || value === "minor";
+  if (extra) { $("cCat").value = "free"; $("cBasic").checked = false; }
+  $("cCat").disabled = $("cBasic").disabled = extra;
+}
 function resetForm() {
   editing = null;
   $("cName").value = $("cScore").value = $("cGrade").value = $("cTeach").value = "";
   $("cBasic").checked = false;
+  showMajor(MAJOR_CATS.includes($("cCat").value) ? "main" : "");
   setMode(mode);
 }
 function startEdit(c) {
@@ -358,6 +428,7 @@ function startEdit(c) {
   setMode(c.done ? "done" : "cart");
   $("cName").value = c.name; $("cSem").value = c.sem; $("cCredit").value = c.credit; $("cCat").value = c.cat;
   $("cTeach").value = c.teach; $("cBasic").checked = c.basic; $("cGrade").value = c.grade; $("cScore").value = c.score;
+  showMajor(majorOf(c));
   $("cName").focus();
 }
 function semSelect(course) {
@@ -380,18 +451,22 @@ function courseItem(c, inSem) {
   const teach = TEACH.find(t => t[0] === c.teach);
   const title = el("div", { className: "name" }, el("span", { textContent: c.name }));
   if (teach) title.append(el("span", { className: "tag", textContent: teach[1] }));
-  title.append(el("div", { className: "sub", textContent: catName(c.cat) + " · " + c.credit + "학점" }));
+  title.append(el("div", { className: "sub", textContent: (c.major ? EXTRA.find(x => x[0] === c.major)[1] : catName(c.cat)) + " · " + c.credit + "학점" }));
   top.append(title,
     el("button", { className: "x", textContent: "✎", title: "수정", onclick: () => startEdit(c) }),
     delBtn(() => { if (confirm("'" + c.name + "' 과목을 삭제할까요?")) { state.courses = state.courses.filter(x => x !== c); if (editing === c.id) resetForm(); update(); } }));
   const basic = el("label", { className: "check" },
     el("input", { type: "checkbox", checked: c.basic, onchange: e => { c.basic = e.target.checked; if (c.basic && !["majorReq","majorSel"].includes(c.cat)) c.cat = "majorSel"; update(); } }),
     "기본이수");
-  const controls = el("div", { className: "row" }, basic, semSelect(c));
+  const majors = el("div", { className: "row" }, ...[["main","본전공"],["double","복수전공"],["minor","부전공"]].map(([id, name]) =>
+    el("label", { className: "check" }, el("input", { type: "checkbox", checked: majorOf(c) === id,
+      onchange: e => { setMajor(c, e.target.checked ? id : ""); if (editing === c.id) resetForm(); update(); } }), name)));
+  const controls = el("div", { className: "row" }, semSelect(c));
+  if (!c.major) controls.prepend(basic);
   if (inSem) controls.append(gradeSelect(c));
   if (inSem && c.done) controls.append(el("input", { type: "number", min: 0, max: 100, step: 0.1, value: c.score, placeholder: "점수", title: "100점 환산 점수",
     onchange: e => { c.score = e.target.value === "" ? "" : Math.min(100, Math.max(0, Number(e.target.value))); update(); } }));
-  return el("li", { className: "course" }, top, controls);
+  return el("li", { className: "course" }, top, majors, controls);
 }
 function renderCourses() {
   const cart = state.courses.filter(c => !c.done);
@@ -477,7 +552,7 @@ function renderCalendar() {
   $("upcoming").replaceChildren(...(next.length ? next.map(eventItem) : [empty("예정된 일정 없음")]));
 }
 
-function render() { $("overflow").checked = state.overflow; renderGpa(); renderReqs(); renderTeach(); renderCourses(); renderCalendar(); }
+function render() { $("overflow").checked = state.overflow; EXTRA.forEach(x => $(x[2]).checked = state[x[2]]); renderGpa(); renderReqs(); renderTeach(); renderCourses(); renderCalendar(); }
 
 $("cCat").append(...CATS.map(([id, name]) => el("option", { value: id, textContent: name })));
 $("cTeach").append(el("option", { value: "", textContent: "교직 아님" }), ...TEACH.map(t => el("option", { value: t[0], textContent: t[1] })));
@@ -493,16 +568,20 @@ $("tabDone").onclick = () => setMode("done");
 $("tabCart").onclick = () => setMode("cart");
 $("cCancel").onclick = resetForm;
 $("cGrade").onchange = () => { $("cScore").value = autoScore($("cGrade").value); };
-$("cTeach").onchange = () => { const t = $("cTeach").value; if (t) $("cCat").value = t === "subject" ? "majorSel" : "free"; };
-$("cBasic").onchange = () => { if ($("cBasic").checked && !["majorReq","majorSel"].includes($("cCat").value)) $("cCat").value = "majorSel"; };
+const syncMain = () => { if (!["double","minor"].includes(formMajor())) showMajor(MAJOR_CATS.includes($("cCat").value) ? "main" : ""); };
+$("cTeach").onchange = () => { const t = $("cTeach").value; if (t && !["double","minor"].includes(formMajor())) $("cCat").value = t === "subject" ? "majorSel" : "free"; syncMain(); };
+$("cBasic").onchange = () => { if ($("cBasic").checked && !MAJOR_CATS.includes($("cCat").value)) $("cCat").value = "majorSel"; syncMain(); };
 $("courseForm").onsubmit = e => {
   e.preventDefault();
   const name = $("cName").value.trim();
   if (!name) return;
   const done = mode === "done";
-  const data = { name, cat: $("cCat").value, teach: $("cTeach").value, basic: $("cBasic").checked, credit: Number($("cCredit").value),
+  const major = formMajor();
+  const data = { name, major: major === "main" ? "" : major, cat: $("cCat").value, teach: $("cTeach").value, basic: $("cBasic").checked, credit: Number($("cCredit").value),
     sem: $("cSem").value, done, grade: done ? $("cGrade").value : "", score: done && $("cScore").value !== "" ? Number($("cScore").value) : "" };
   const old = state.courses.find(c => c.id === editing);
+  if (major === "double") state.hasDouble = true;
+  if (major === "minor") state.hasMinor = true;
   if (old) Object.assign(old, data); else state.courses.push({ id: uid(), ...data });
   closed.delete(data.sem); saveClosed();
   resetForm(); update(); $("cName").focus();
@@ -519,13 +598,60 @@ $("eventForm").onsubmit = e => {
 };
 $("prevY").onclick = () => { view.setFullYear(view.getFullYear() - 1); renderCalendar(); };
 $("nextY").onclick = () => { view.setFullYear(view.getFullYear() + 1); renderCalendar(); };
+EXTRA.forEach(([id, , flag, , box]) => {
+  $(flag).onchange = e => { state[flag] = e.target.checked; update(); };
+  $(box).onchange = e => showMajor(e.target.checked ? id : "");
+});
+$("majMain").onchange = e => {
+  showMajor(e.target.checked ? "main" : "");
+  if (e.target.checked && !MAJOR_CATS.includes($("cCat").value)) $("cCat").value = "majorSel";
+  if (!e.target.checked && MAJOR_CATS.includes($("cCat").value)) { $("cCat").value = "free"; $("cBasic").checked = false; }
+};
+$("cCat").onchange = () => showMajor(MAJOR_CATS.includes($("cCat").value) ? "main" : "");
 $("overflow").onchange = e => { state.overflow = e.target.checked; update(); };
 $("openAll").onclick = () => { closed.clear(); saveClosed(); renderCourses(); };
 $("closeAll").onclick = () => { closed = new Set(state.sems.map(s => s.id)); saveClosed(); renderCourses(); };
+
+/* 계절학기 / 학기 추가 폼 제어 */
 $("addSem").onclick = () => {
-  const name = (prompt("학기 이름 (예: 2학년 여름 계절학기)") || "").trim();
-  if (name) { state.sems.push({ id: uid(), name, extra: true }); update(); }
+  const form = $("addSemForm");
+  form.hidden = !form.hidden;
+  if (!form.hidden) {
+    $("semYear").focus();
+  }
 };
+$("semTerm").onchange = () => {
+  const isCustom = $("semTerm").value === "custom";
+  $("semYear").hidden = isCustom;
+  $("semCustom").hidden = !isCustom;
+  if (isCustom) $("semCustom").focus();
+};
+$("semCancel").onclick = () => {
+  $("addSemForm").hidden = true;
+  $("semCustom").value = "";
+};
+$("addSemForm").onsubmit = e => {
+  e.preventDefault();
+  const term = $("semTerm").value;
+  let name = "";
+  if (term === "custom") {
+    name = $("semCustom").value.trim();
+  } else {
+    const year = $("semYear").value;
+    name = year + "학년 " + (term === "summer" ? "여름 계절학기" : "겨울 계절학기");
+  }
+  if (!name) return;
+  if (state.sems.some(s => s.name === name)) {
+    alert("이미 같은 이름의 학기가 있습니다.");
+    return;
+  }
+  state.sems.push({ id: uid(), name, extra: true });
+  sortSems();
+  $("semCustom").value = "";
+  $("addSemForm").hidden = true;
+  update();
+};
+
 function download(data, label) {
   const a = el("a", { href: URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" })), download: "graduation-" + label + "-" + today() + ".json" });
   a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
