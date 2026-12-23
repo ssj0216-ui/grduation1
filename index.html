@@ -193,7 +193,9 @@ label.check{display:flex;gap:5px;align-items:center;font-size:12px}
           <option value="5">5학년</option>
         </select>
         <select id="semTerm" aria-label="학기 구분">
+          <option value="1">1학기</option>
           <option value="summer">여름 계절학기</option>
+          <option value="2">2학기</option>
           <option value="winter">겨울 계절학기</option>
           <option value="custom">직접 입력</option>
         </select>
@@ -638,7 +640,8 @@ $("addSemForm").onsubmit = e => {
     name = $("semCustom").value.trim();
   } else {
     const year = $("semYear").value;
-    name = year + "학년 " + (term === "summer" ? "여름 계절학기" : "겨울 계절학기");
+    const labels = { "1": "1학기", "summer": "여름 계절학기", "2": "2학기", "winter": "겨울 계절학기" };
+    name = year + "학년 " + labels[term];
   }
   if (!name) return;
   if (state.sems.some(s => s.name === name)) {
