@@ -88,6 +88,10 @@ details.card[open] summary::before{content:"▾"}
 .tt-swatch.on{border-color:var(--text)}
 .tt-list-item{display:flex;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
 .tt-dot{width:12px;height:12px;border-radius:50%;flex:none}
+.tt-slots{display:flex;flex-direction:column;gap:6px;width:100%}
+.tt-slot-row{display:flex;gap:4px;align-items:center;flex-wrap:nowrap}
+.tt-slot-row select{flex:1;min-width:0;font-size:12px;padding:4px 5px}
+.tt-slot-row .x{flex:none;padding:2px 6px}
 
 [hidden]{display:none!important}
 label.check{display:flex;gap:5px;align-items:center;font-size:12px}
@@ -254,18 +258,12 @@ label.check{display:flex;gap:5px;align-items:center;font-size:12px}
           <form id="ttForm" class="row">
             <select id="ttSem" style="flex:1 1 100%" aria-label="학기 선택"></select>
             <input id="ttName" placeholder="강의명" required style="flex:1 1 100%">
-            <select id="ttDay" style="flex:1" aria-label="요일">
-              <option value="0">월요일</option>
-              <option value="1">화요일</option>
-              <option value="2">수요일</option>
-              <option value="3">목요일</option>
-              <option value="4">금요일</option>
-            </select>
-            <select id="ttStart" style="flex:1" aria-label="시작 교시"></select>
-            <span class="sub">~</span>
-            <select id="ttEnd" style="flex:1" aria-label="종료 교시"></select>
+            <div id="ttSlots" class="tt-slots"></div>
+            <button type="button" id="ttAddSlot" style="flex:1 1 100%;font-size:12px">+ 요일/시간 추가</button>
             <input id="ttRoom" placeholder="강의실 (예: 가천관 301)" style="flex:1 1 48%">
             <input id="ttProf" placeholder="교수명" style="flex:1 1 48%">
+            <label class="check" style="flex:1 1 48%">학점 <input id="ttCredit" type="number" min="0" max="30" step="0.5" value="3" style="flex:1" aria-label="학점"></label>
+            <label class="check" style="flex:1 1 48%">시수 <input id="ttHours" type="number" min="0" max="30" step="0.5" value="3" style="flex:1" aria-label="시수"></label>
             <div class="tt-color-row" style="flex:1 1 100%">
               <span class="sub">색상</span>
               <input type="color" id="ttColor" value="#a98fe0" aria-label="강의 색상">
@@ -294,7 +292,10 @@ label.check{display:flex;gap:5px;align-items:center;font-size:12px}
         <div class="tt-wrap">
           <table class="tt-table" id="ttTable"></table>
         </div>
-        <div class="sub" style="margin-top:8px">시간표의 강의를 클릭하면 수정할 수 있습니다. (1교시 09:00~09:50, 2교시 10:00~10:50 … 50분 수업 / 10분 휴식 기준)</div>
+        <div class="row" style="justify-content:space-between;margin-top:10px;padding-top:10px;border-top:1px solid var(--line)">
+          <strong id="ttTotal" style="color:var(--deep)">총 0학점 · 0시수</strong>
+          <span class="sub">시간표의 강의를 클릭하면 수정할 수 있습니다. (1교시 09:00~09:50, 2교시 10:00~10:50 … 50분 수업 / 10분 휴식 기준)</span>
+        </div>
       </section>
     </div>
   </div>
@@ -321,7 +322,7 @@ const DOTS = ["#a98fe0","#7fd0d6","#f3c969","#ef9ab4","#8db8f2","#95d5b2","#f4a2
 const MAJOR_CATS = ["majorReq","majorSel"];
 const EXTRA = [["double","복수전공","hasDouble","doubleNeed","majDouble"],["minor","부전공","hasMinor","minorNeed","majMinor"]];
 const COURSE_DEFAULT = { major: "", teach: "", basic: false, grade: "", score: "", sem: "", done: false };
-const DAYS = ["월","화","수","목","금"];
+const DAYS = ["월","화","수","목","금","토"];
 const MAX_PERIOD = 12;
 const periodTime = p => {
   const h = 8 + p;
@@ -347,7 +348,14 @@ function clean(data) {
   return {
     ...base, ...data,
     req: { ...base.req, ...data.req },
-    timetable: Array.isArray(data.timetable) ? data.timetable : [],
+    timetable: Array.isArray(data.timetable) ? data.timetable.map(item => ({
+      ...item,
+      slots: Array.isArray(item.slots) && item.slots.length
+        ? item.slots.map(sl => ({ day: Number(sl.day), start: Number(sl.start), end: Number(sl.end) }))
+        : [{ day: Number(item.day) || 0, start: Number(item.start) || 1, end: Number(item.end) || Number(item.start) || 1 }],
+      credit: item.credit !== undefined && item.credit !== "" ? Number(item.credit) : 0,
+      hours: item.hours !== undefined && item.hours !== "" ? Number(item.hours) : 0
+    })) : [],
     courses: data.courses.map(c => { const x = { ...COURSE_DEFAULT, ...c }; if (x.done && x.score === "") x.score = autoScore(x.grade); return x; })
   };
 }
@@ -676,9 +684,40 @@ function renderCalendar() {
 /* 시간표 */
 let ttEditing = null;
 let ttCurrentSem = localStorage.getItem(KEY + ".ttSem") || "";
+function getSlots(item) {
+  if (Array.isArray(item.slots) && item.slots.length) return item.slots;
+  return [{ day: Number(item.day) || 0, start: Number(item.start) || 1, end: Number(item.end) || Number(item.start) || 1 }];
+}
 function ensureTtSem() {
   if (!state.sems.some(s => s.id === ttCurrentSem)) ttCurrentSem = state.sems[0] ? state.sems[0].id : "";
   return ttCurrentSem;
+}
+function makeSlotRow(slot = { day: 0, start: 1, end: 2 }) {
+  const daySel = el("select", { className: "tt-day", "aria-label": "요일" },
+    ...DAYS.map((d, i) => el("option", { value: i, textContent: d + "요일" })));
+  daySel.value = String(slot.day);
+
+  const startSel = el("select", { className: "tt-start", "aria-label": "시작 교시" });
+  const endSel = el("select", { className: "tt-end", "aria-label": "종료 교시" });
+  for (let p = 1; p <= MAX_PERIOD; p++) {
+    const label = p + "교시 (" + periodTime(p).split("~")[0] + ")";
+    startSel.append(el("option", { value: p, textContent: label }));
+    endSel.append(el("option", { value: p, textContent: p + "교시 (" + periodTime(p).split("~")[1] + ")" }));
+  }
+  startSel.value = String(slot.start);
+  endSel.value = String(slot.end);
+  startSel.onchange = () => { if (Number(endSel.value) < Number(startSel.value)) endSel.value = startSel.value; };
+  endSel.onchange = () => { if (Number(endSel.value) < Number(startSel.value)) startSel.value = endSel.value; };
+
+  const removeBtn = el("button", {
+    type: "button", className: "x", textContent: "✕", title: "이 시간 삭제",
+    onclick: () => {
+      if ($("ttSlots").children.length > 1) row.remove();
+      else alert("최소 1개의 요일/시간이 필요합니다.");
+    }
+  });
+  const row = el("div", { className: "tt-slot-row" }, daySel, startSel, el("span", { className: "sub", textContent: "~" }), endSel, removeBtn);
+  return row;
 }
 function fillTtControls() {
   ensureTtSem();
@@ -688,14 +727,8 @@ function fillTtControls() {
   $("ttSem").value = ttCurrentSem;
   $("ttViewSem").value = ttCurrentSem;
 
-  if (!$("ttStart").options.length) {
-    for (let p = 1; p <= MAX_PERIOD; p++) {
-      const label = p + "교시 (" + periodTime(p) + ")";
-      $("ttStart").append(el("option", { value: p, textContent: label }));
-      $("ttEnd").append(el("option", { value: p, textContent: label }));
-    }
-    $("ttStart").value = "1";
-    $("ttEnd").value = "2";
+  if (!$("ttSlots").children.length) {
+    $("ttSlots").append(makeSlotRow({ day: 0, start: 1, end: 2 }));
   }
   if (!$("ttSwatches").children.length) {
     DOTS.forEach(c => {
@@ -716,6 +749,9 @@ function syncSwatches() {
 function resetTtForm() {
   ttEditing = null;
   $("ttName").value = $("ttRoom").value = $("ttProf").value = "";
+  $("ttCredit").value = "3";
+  $("ttHours").value = "3";
+  $("ttSlots").replaceChildren(makeSlotRow({ day: 0, start: 1, end: 2 }));
   $("ttSubmit").textContent = "시간표에 추가";
   $("ttCancel").hidden = true;
 }
@@ -725,11 +761,11 @@ function startTtEdit(item) {
   $("ttSem").value = item.sem;
   $("ttViewSem").value = item.sem;
   $("ttName").value = item.name;
-  $("ttDay").value = String(item.day);
-  $("ttStart").value = String(item.start);
-  $("ttEnd").value = String(item.end);
+  $("ttSlots").replaceChildren(...getSlots(item).map(sl => makeSlotRow(sl)));
   $("ttRoom").value = item.room || "";
   $("ttProf").value = item.prof || "";
+  $("ttCredit").value = item.credit !== undefined && item.credit !== "" ? item.credit : "";
+  $("ttHours").value = item.hours !== undefined && item.hours !== "" ? item.hours : "";
   $("ttColor").value = item.color || DOTS[0];
   syncSwatches();
   $("ttSubmit").textContent = "수정 저장";
@@ -741,7 +777,13 @@ function renderTimetable() {
   const semObj = state.sems.find(s => s.id === ttCurrentSem);
   $("ttHeading").textContent = (semObj ? semObj.name + " " : "") + "주간 시간표";
   const items = state.timetable.filter(x => x.sem === ttCurrentSem);
-  const maxUsed = items.reduce((m, x) => Math.max(m, Number(x.end) || 1), 8);
+  const allBlocks = [];
+  items.forEach(item => {
+    getSlots(item).forEach(sl => {
+      allBlocks.push({ item, day: Number(sl.day), start: Number(sl.start), end: Number(sl.end) });
+    });
+  });
+  const maxUsed = allBlocks.reduce((m, b) => Math.max(m, b.end || 1), 8);
   const lastPeriod = Math.min(MAX_PERIOD, Math.max(8, maxUsed));
 
   const thead = el("thead", null, el("tr", null, el("th", { className: "time-col", textContent: "교시" }), ...DAYS.map(d => el("th", { textContent: d }))));
@@ -754,12 +796,13 @@ function renderTimetable() {
       el("div", { className: "tt-period", textContent: p + "교시" }),
       el("div", { className: "tt-time", textContent: periodTime(p) })));
 
-    for (let d = 0; d < 5; d++) {
+    for (let d = 0; d < DAYS.length; d++) {
       const key = d + "-" + p;
       if (covered.has(key)) continue;
-      const item = items.find(x => Number(x.day) === d && Number(x.start) === p);
-      if (item) {
-        const span = Math.max(1, Math.min(lastPeriod, Number(item.end)) - Number(item.start) + 1);
+      const block = allBlocks.find(b => b.day === d && b.start === p);
+      if (block) {
+        const { item } = block;
+        const span = Math.max(1, Math.min(lastPeriod, block.end) - block.start + 1);
         for (let k = p + 1; k < p + span; k++) covered.add(d + "-" + k);
         const bg = /^#[0-9a-f]{6}$/i.test(item.color) ? item.color : DOTS[0];
         const cell = el("div", {
@@ -781,14 +824,23 @@ function renderTimetable() {
   }
   $("ttTable").replaceChildren(thead, tbody);
 
-  $("ttListMeta").textContent = "등록된 강의 " + items.length + "개";
-  const sorted = [...items].sort((a, b) => Number(a.day) - Number(b.day) || Number(a.start) - Number(b.start));
+  const totalCr = items.reduce((s, x) => s + (Number(x.credit) || 0), 0);
+  const totalHr = items.reduce((s, x) => s + (Number(x.hours) || 0), 0);
+  $("ttListMeta").textContent = "등록된 강의 " + items.length + "개 · 총 " + totalCr + "학점 (" + totalHr + "시수)";
+  $("ttTotal").textContent = "총 이수 학점: " + totalCr + "학점 · " + totalHr + "시수";
+  const sorted = [...items].sort((a, b) => {
+    const sa = getSlots(a)[0], sb = getSlots(b)[0];
+    return Number(sa.day) - Number(sb.day) || Number(sa.start) - Number(sb.start);
+  });
   $("ttList").replaceChildren(...(sorted.length ? sorted.map(item => {
     const dot = el("span", { className: "tt-dot" });
     dot.style.background = /^#[0-9a-f]{6}$/i.test(item.color) ? item.color : DOTS[0];
-    const pText = item.start === item.end ? item.start + "교시" : item.start + "~" + item.end + "교시";
-    const tText = periodTime(item.start).split("~")[0] + "~" + periodTime(item.end).split("~")[1];
-    const subParts = [DAYS[item.day] + " " + pText + " (" + tText + ")", item.room, item.prof].filter(Boolean);
+    const slotText = getSlots(item).map(sl => {
+      const pText = sl.start === sl.end ? sl.start + "교시" : sl.start + "~" + sl.end + "교시";
+      return DAYS[sl.day] + " " + pText;
+    }).join(", ");
+    const crText = (Number(item.credit) || Number(item.hours)) ? (Number(item.credit) || 0) + "학점/" + (Number(item.hours) || 0) + "시수" : "";
+    const subParts = [slotText, crText, item.room, item.prof].filter(Boolean);
     return el("li", { className: "tt-list-item" }, dot,
       el("div", { className: "name" },
         el("div", { textContent: item.name }),
@@ -874,11 +926,8 @@ $("openAll").onclick = () => { closed.clear(); saveClosed(); renderCourses(); };
 $("closeAll").onclick = () => { closed = new Set(state.sems.map(s => s.id)); saveClosed(); renderCourses(); };
 
 /* 시간표 이벤트 */
-$("ttStart").onchange = () => {
-  if (Number($("ttEnd").value) < Number($("ttStart").value)) $("ttEnd").value = $("ttStart").value;
-};
-$("ttEnd").onchange = () => {
-  if (Number($("ttEnd").value) < Number($("ttStart").value)) $("ttStart").value = $("ttEnd").value;
+$("ttAddSlot").onclick = () => {
+  $("ttSlots").append(makeSlotRow({ day: 0, start: 1, end: 2 }));
 };
 $("ttColor").oninput = syncSwatches;
 $("ttViewSem").onchange = e => {
@@ -906,22 +955,40 @@ $("ttForm").onsubmit = e => {
   const name = $("ttName").value.trim();
   if (!name) return;
   const sem = $("ttSem").value;
-  const day = Number($("ttDay").value);
-  let start = Number($("ttStart").value);
-  let end = Number($("ttEnd").value);
-  if (end < start) [start, end] = [end, start];
-  const conflict = state.timetable.find(x =>
-    x.id !== ttEditing && x.sem === sem && Number(x.day) === day &&
-    !(Number(x.end) < start || Number(x.start) > end)
-  );
-  if (conflict) {
-    alert("'" + conflict.name + "' 강의와 시간이 겹칩니다. 요일이나 교시를 확인해 주세요.");
-    return;
+  const slots = Array.from($("ttSlots").querySelectorAll(".tt-slot-row")).map(row => {
+    const day = Number(row.querySelector(".tt-day").value);
+    let start = Number(row.querySelector(".tt-start").value);
+    let end = Number(row.querySelector(".tt-end").value);
+    if (end < start) [start, end] = [end, start];
+    return { day, start, end };
+  });
+  // 같은 강의 내 시간 중복 체크
+  for (let i = 0; i < slots.length; i++) {
+    for (let j = i + 1; j < slots.length; j++) {
+      if (slots[i].day === slots[j].day && !(slots[i].end < slots[j].start || slots[i].start > slots[j].end)) {
+        alert("입력한 요일/시간끼리 서로 겹칩니다. 다시 확인해 주세요.");
+        return;
+      }
+    }
+  }
+  // 다른 강의와 시간 중복 체크
+  for (const sl of slots) {
+    const conflict = state.timetable.find(x =>
+      x.id !== ttEditing && x.sem === sem &&
+      getSlots(x).some(o => Number(o.day) === sl.day && !(Number(o.end) < sl.start || Number(o.start) > sl.end))
+    );
+    if (conflict) {
+      alert("'" + conflict.name + "' 강의와 " + DAYS[sl.day] + "요일 시간이 겹칩니다.");
+      return;
+    }
   }
   const data = {
-    sem, name, day, start, end,
+    sem, name, slots,
+    day: slots[0].day, start: slots[0].start, end: slots[0].end,
     room: $("ttRoom").value.trim(),
     prof: $("ttProf").value.trim(),
+    credit: $("ttCredit").value !== "" ? Math.max(0, Number($("ttCredit").value)) : 0,
+    hours: $("ttHours").value !== "" ? Math.max(0, Number($("ttHours").value)) : 0,
     color: $("ttColor").value
   };
   const old = state.timetable.find(x => x.id === ttEditing);
