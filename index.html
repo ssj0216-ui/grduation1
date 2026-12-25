@@ -17,6 +17,13 @@ input,select,button{font:inherit;color:inherit;background:#fff;border:1px solid 
 button{cursor:pointer}button.primary{background:var(--main);border-color:var(--main);color:#fff}
 .row{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
 .sub{color:var(--sub);font-size:12px}.ok{color:var(--ok)}.warn{color:var(--warn)}
+
+/* 상단 페이지 네비게이션 */
+.page-nav{display:flex;gap:6px;background:var(--card);padding:6px;border-radius:8px;margin-bottom:14px;box-shadow:0 8px 24px rgba(90,70,140,.09)}
+.page-nav button{flex:1;border:0;background:transparent;padding:9px 12px;border-radius:6px;font-weight:600;color:var(--sub);transition:background .15s,color .15s}
+.page-nav button:hover{background:var(--bg);color:var(--text)}
+.page-nav button.on{background:var(--main);color:#fff}
+
 .reqs{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:10px}
 .req{border:1px solid var(--line);border-radius:6px;padding:10px}
 .req input{width:58px;padding:1px 4px}
@@ -63,6 +70,25 @@ details.card summary::-webkit-details-marker{display:none}
 details.card summary::before{content:"▸";color:var(--main)}
 details.card[open] summary::before{content:"▾"}
 .sems{align-items:start}
+
+/* 시간표 스타일 */
+.tt-wrap{overflow-x:auto}
+.tt-table{width:100%;border-collapse:collapse;table-layout:fixed;min-width:600px;background:#fff}
+.tt-table th,.tt-table td{border:1px solid var(--line);text-align:center;vertical-align:top;padding:0}
+.tt-table thead th{padding:8px 4px;background:#f8f7fc;font-size:13px;font-weight:600;color:var(--text)}
+.tt-table th.time-col{width:84px;background:#f8f7fc;padding:6px 4px;vertical-align:middle}
+.tt-period{font-weight:600;font-size:12px;color:var(--deep)}
+.tt-time{font-size:10px;color:var(--sub);margin-top:2px;line-height:1.2}
+.tt-table td{height:58px;position:relative}
+.tt-cell{height:100%;display:flex;flex-direction:column;justify-content:center;align-items:center;padding:6px 4px;border-radius:4px;cursor:pointer;word-break:keep-all;overflow-wrap:anywhere;line-height:1.25}
+.tt-cell strong{font-size:12px}
+.tt-cell span{font-size:11px;opacity:.9;margin-top:2px}
+.tt-color-row{display:flex;gap:5px;align-items:center;flex-wrap:wrap}
+.tt-swatch{width:22px;height:22px;border-radius:50%;border:2px solid transparent;padding:0;cursor:pointer}
+.tt-swatch.on{border-color:var(--text)}
+.tt-list-item{display:flex;gap:8px;align-items:center;padding:7px 0;border-top:1px solid var(--line)}
+.tt-dot{width:12px;height:12px;border-radius:50%;flex:none}
+
 [hidden]{display:none!important}
 label.check{display:flex;gap:5px;align-items:center;font-size:12px}
 @media (max-width:900px){
@@ -96,115 +122,181 @@ label.check{display:flex;gap:5px;align-items:center;font-size:12px}
     <div id="syncStatus" class="sub">동기화 설정 전입니다. 지금은 이 브라우저에만 저장됩니다.</div>
   </section>
 
-  <section class="card planner">
-    <nav class="side">
-      <div class="year"><button id="prevY" aria-label="이전 해">‹</button><strong id="year"></strong><button id="nextY" aria-label="다음 해">›</button></div>
-      <div class="months" id="months"></div>
-    </nav>
-    <div class="calbox">
-      <h2 id="month"></h2>
-      <div class="cal" id="cal"></div>
-      <div class="sub" style="text-align:center;margin-top:10px">시작일을 누른 뒤 종료일을 누르면 여러 날짜가 선택됩니다.</div>
-    </div>
-    <div class="events">
-      <form id="eventForm" class="row">
-        <label class="check" style="flex:1 1 100%">시작 <input type="date" id="evDate" required style="flex:1"></label>
-        <label class="check" style="flex:1 1 100%">종료 <input type="date" id="evEnd" required style="flex:1"></label>
-        <input id="evTitle" placeholder="일정 (예: 수강신청)" required style="flex:1">
-        <button class="primary">+ 등록</button>
-        <label class="check" style="flex:1 1 100%">색상 <input type="color" id="evColor" value="#a98fe0"></label>
-      </form>
-      <h3 style="margin-top:14px" id="dayLabel"></h3>
-      <ul id="dayEvents"></ul>
-      <h3 style="margin-top:14px">다가오는 일정</h3>
-      <ul id="upcoming"></ul>
-    </div>
-  </section>
+  <nav class="page-nav" aria-label="페이지 선택">
+    <button type="button" data-page="grad" class="on">🎓 졸업 요건</button>
+    <button type="button" data-page="calendar">📅 캘린더</button>
+    <button type="button" data-page="timetable">🕒 시간표</button>
+  </nav>
 
-  <section class="card">
-    <h2>평균 학점</h2>
-    <div class="reqs" id="gpa"></div>
-  </section>
-
-  <section class="card">
-    <h2>졸업 요건 현황</h2>
-    <div class="row" style="margin-bottom:10px">
-      <label class="check"><input type="checkbox" id="hasDouble"> 복수전공 있음</label>
-      <label class="check"><input type="checkbox" id="hasMinor"> 부전공 있음</label>
-    </div>
-    <div id="total"></div>
-    <div class="reqs" id="reqs"></div>
-    <div class="row" style="justify-content:space-between;margin-top:8px">
-      <label class="check sub"><input type="checkbox" id="overflow"> 다른 영역의 초과 학점을 일반선택으로 인정 (학칙 확인 필요)</label>
-      <span class="sub">진한 막대: 이수 완료 · 연한 막대: 예정 + 장바구니</span>
-    </div>
-  </section>
-
-  <section class="card">
-    <h2>교직이수 현황</h2>
-    <div id="teachSummary" style="margin-bottom:10px"></div>
-    <div class="reqs" id="teach"></div>
-    <div class="sub" style="margin-top:8px">등급을 고르면 점수가 자동 입력됩니다 (A+ 100, A0 94, B+ 89, B0 84, C+ 79, C0 74, D+ 69, D0 64, F 0). 성적표 점수가 다르면 직접 고치세요.</div>
-  </section>
-
-  <div class="layout">
-    <div>
-      <section class="card">
-        <div class="tabs">
-          <button type="button" id="tabDone">이수한 강의</button>
-          <button type="button" id="tabCart">장바구니 담기</button>
-        </div>
-        <form id="courseForm" class="row">
-          <input id="cName" placeholder="과목명" required style="flex:1 1 100%">
-          <select id="cSem" style="flex:1 1 60%" aria-label="학기"></select>
-          <label class="check"><input id="cCredit" type="number" min="0" max="30" step="0.5" value="3" required style="width:60px" aria-label="학점"> 학점</label>
-          <select id="cCat" style="flex:1 1 40%" aria-label="졸업 영역"></select>
-          <select id="cTeach" style="flex:1 1 40%" aria-label="교직 영역"></select>
-          <div class="row" style="flex:1 1 100%;gap:12px">
-            <label class="check"><input type="checkbox" id="majMain"> 본전공</label>
-            <label class="check"><input type="checkbox" id="majDouble"> 복수전공</label>
-            <label class="check"><input type="checkbox" id="majMinor"> 부전공</label>
-          </div>
-          <label class="check" style="flex:1 1 100%"><input type="checkbox" id="cBasic"> 전공 기본이수교과목</label>
-          <select id="cGrade" style="flex:1" aria-label="등급"></select>
-          <input id="cScore" type="number" min="0" max="100" step="0.1" placeholder="100점 점수(자동)" style="flex:1">
-          <button class="primary" id="cSubmit" style="flex:1 1 100%"></button>
-          <button type="button" id="cCancel" hidden style="flex:1 1 100%">수정 취소</button>
+  <!-- 페이지 1: 캘린더 -->
+  <div id="page-calendar" hidden>
+    <section class="card planner">
+      <nav class="side">
+        <div class="year"><button id="prevY" aria-label="이전 해">‹</button><strong id="year"></strong><button id="nextY" aria-label="다음 해">›</button></div>
+        <div class="months" id="months"></div>
+      </nav>
+      <div class="calbox">
+        <h2 id="month"></h2>
+        <div class="cal" id="cal"></div>
+        <div class="sub" style="text-align:center;margin-top:10px">시작일을 누른 뒤 종료일을 누르면 여러 날짜가 선택됩니다.</div>
+      </div>
+      <div class="events">
+        <form id="eventForm" class="row">
+          <label class="check" style="flex:1 1 100%">시작 <input type="date" id="evDate" required style="flex:1"></label>
+          <label class="check" style="flex:1 1 100%">종료 <input type="date" id="evEnd" required style="flex:1"></label>
+          <input id="evTitle" placeholder="일정 (예: 수강신청)" required style="flex:1">
+          <button class="primary">+ 등록</button>
+          <label class="check" style="flex:1 1 100%">색상 <input type="color" id="evColor" value="#a98fe0"></label>
         </form>
-      </section>
-      <section class="card">
-        <h2>🛒 수강 장바구니</h2>
-        <div class="sub" id="cartSum"></div>
-        <ul id="cart"></ul>
-      </section>
-    </div>
+        <h3 style="margin-top:14px" id="dayLabel"></h3>
+        <ul id="dayEvents"></ul>
+        <h3 style="margin-top:14px">다가오는 일정</h3>
+        <ul id="upcoming"></ul>
+      </div>
+    </section>
+  </div>
+
+  <!-- 페이지 2: 졸업 요건 -->
+  <div id="page-grad">
+    <section class="card">
+      <h2>평균 학점</h2>
+      <div class="reqs" id="gpa"></div>
+    </section>
 
     <section class="card">
-      <div class="row" style="justify-content:space-between;margin-bottom:10px">
-        <h2 style="margin:0">학기별 수강 과목</h2>
-        <div class="row"><button id="openAll">모두 펼치기</button><button id="closeAll">모두 접기</button><button id="addSem">+ 학기 추가</button></div>
+      <h2>졸업 요건 현황</h2>
+      <div class="row" style="margin-bottom:10px">
+        <label class="check"><input type="checkbox" id="hasDouble"> 복수전공 있음</label>
+        <label class="check"><input type="checkbox" id="hasMinor"> 부전공 있음</label>
       </div>
-      <form id="addSemForm" class="add-sem-box row" hidden>
-        <select id="semYear" aria-label="학년">
-          <option value="1">1학년</option>
-          <option value="2">2학년</option>
-          <option value="3">3학년</option>
-          <option value="4">4학년</option>
-          <option value="5">5학년</option>
-        </select>
-        <select id="semTerm" aria-label="학기 구분">
-          <option value="1">1학기</option>
-          <option value="summer">여름 계절학기</option>
-          <option value="2">2학기</option>
-          <option value="winter">겨울 계절학기</option>
-          <option value="custom">직접 입력</option>
-        </select>
-        <input id="semCustom" placeholder="학기 이름 입력" style="flex:1;min-width:140px" hidden>
-        <button type="submit" class="primary">추가</button>
-        <button type="button" id="semCancel">취소</button>
-      </form>
-      <div class="sems" id="sems"></div>
+      <div id="total"></div>
+      <div class="reqs" id="reqs"></div>
+      <div class="row" style="justify-content:space-between;margin-top:8px">
+        <label class="check sub"><input type="checkbox" id="overflow"> 다른 영역의 초과 학점을 일반선택으로 인정 (학칙 확인 필요)</label>
+        <span class="sub">진한 막대: 이수 완료 · 연한 막대: 예정 + 장바구니</span>
+      </div>
     </section>
+
+    <section class="card">
+      <h2>교직이수 현황</h2>
+      <div id="teachSummary" style="margin-bottom:10px"></div>
+      <div class="reqs" id="teach"></div>
+      <div class="sub" style="margin-top:8px">등급을 고르면 점수가 자동 입력됩니다 (A+ 100, A0 94, B+ 89, B0 84, C+ 79, C0 74, D+ 69, D0 64, F 0). 성적표 점수가 다르면 직접 고치세요.</div>
+    </section>
+
+    <div class="layout">
+      <div>
+        <section class="card">
+          <div class="tabs">
+            <button type="button" id="tabDone">이수한 강의</button>
+            <button type="button" id="tabCart">장바구니 담기</button>
+          </div>
+          <form id="courseForm" class="row">
+            <input id="cName" placeholder="과목명" required style="flex:1 1 100%">
+            <select id="cSem" style="flex:1 1 60%" aria-label="학기"></select>
+            <label class="check"><input id="cCredit" type="number" min="0" max="30" step="0.5" value="3" required style="width:60px" aria-label="학점"> 학점</label>
+            <select id="cCat" style="flex:1 1 40%" aria-label="졸업 영역"></select>
+            <select id="cTeach" style="flex:1 1 40%" aria-label="교직 영역"></select>
+            <div class="row" style="flex:1 1 100%;gap:12px">
+              <label class="check"><input type="checkbox" id="majMain"> 본전공</label>
+              <label class="check"><input type="checkbox" id="majDouble"> 복수전공</label>
+              <label class="check"><input type="checkbox" id="majMinor"> 부전공</label>
+            </div>
+            <label class="check" style="flex:1 1 100%"><input type="checkbox" id="cBasic"> 전공 기본이수교과목</label>
+            <select id="cGrade" style="flex:1" aria-label="등급"></select>
+            <input id="cScore" type="number" min="0" max="100" step="0.1" placeholder="100점 점수(자동)" style="flex:1">
+            <button class="primary" id="cSubmit" style="flex:1 1 100%"></button>
+            <button type="button" id="cCancel" hidden style="flex:1 1 100%">수정 취소</button>
+          </form>
+        </section>
+        <section class="card">
+          <h2>🛒 수강 장바구니</h2>
+          <div class="sub" id="cartSum"></div>
+          <ul id="cart"></ul>
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:10px">
+          <h2 style="margin:0">학기별 수강 과목</h2>
+          <div class="row"><button id="openAll">모두 펼치기</button><button id="closeAll">모두 접기</button><button id="addSem">+ 학기 추가</button></div>
+        </div>
+        <form id="addSemForm" class="add-sem-box row" hidden>
+          <select id="semYear" aria-label="학년">
+            <option value="1">1학년</option>
+            <option value="2">2학년</option>
+            <option value="3">3학년</option>
+            <option value="4">4학년</option>
+            <option value="5">5학년</option>
+          </select>
+          <select id="semTerm" aria-label="학기 구분">
+            <option value="1">1학기</option>
+            <option value="summer">여름 계절학기</option>
+            <option value="2">2학기</option>
+            <option value="winter">겨울 계절학기</option>
+            <option value="custom">직접 입력</option>
+          </select>
+          <input id="semCustom" placeholder="학기 이름 입력" style="flex:1;min-width:140px" hidden>
+          <button type="submit" class="primary">추가</button>
+          <button type="button" id="semCancel">취소</button>
+        </form>
+        <div class="sems" id="sems"></div>
+      </section>
+    </div>
+  </div>
+
+  <!-- 페이지 3: 시간표 -->
+  <div id="page-timetable" hidden>
+    <div class="layout">
+      <div>
+        <section class="card">
+          <h2>시간표 강의 추가</h2>
+          <form id="ttForm" class="row">
+            <select id="ttSem" style="flex:1 1 100%" aria-label="학기 선택"></select>
+            <input id="ttName" placeholder="강의명" required style="flex:1 1 100%">
+            <select id="ttDay" style="flex:1" aria-label="요일">
+              <option value="0">월요일</option>
+              <option value="1">화요일</option>
+              <option value="2">수요일</option>
+              <option value="3">목요일</option>
+              <option value="4">금요일</option>
+            </select>
+            <select id="ttStart" style="flex:1" aria-label="시작 교시"></select>
+            <span class="sub">~</span>
+            <select id="ttEnd" style="flex:1" aria-label="종료 교시"></select>
+            <input id="ttRoom" placeholder="강의실 (예: 가천관 301)" style="flex:1 1 48%">
+            <input id="ttProf" placeholder="교수명" style="flex:1 1 48%">
+            <div class="tt-color-row" style="flex:1 1 100%">
+              <span class="sub">색상</span>
+              <input type="color" id="ttColor" value="#a98fe0" aria-label="강의 색상">
+              <div id="ttSwatches" class="row"></div>
+            </div>
+            <button class="primary" id="ttSubmit" style="flex:1 1 100%">시간표에 추가</button>
+            <button type="button" id="ttCancel" hidden style="flex:1 1 100%">수정 취소</button>
+          </form>
+        </section>
+
+        <section class="card">
+          <h2>등록된 강의 목록</h2>
+          <div class="sub" id="ttListMeta"></div>
+          <ul id="ttList"></ul>
+        </section>
+      </div>
+
+      <section class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:12px">
+          <h2 style="margin:0" id="ttHeading">주간 시간표</h2>
+          <div class="row">
+            <select id="ttViewSem" aria-label="조회 학기"></select>
+            <button type="button" id="ttClearSem">현재 학기 비우기</button>
+          </div>
+        </div>
+        <div class="tt-wrap">
+          <table class="tt-table" id="ttTable"></table>
+        </div>
+        <div class="sub" style="margin-top:8px">시간표의 강의를 클릭하면 수정할 수 있습니다. (1교시 09:00~09:50, 2교시 10:00~10:50 … 50분 수업 / 10분 휴식 기준)</div>
+      </section>
+    </div>
   </div>
 </div>
 
@@ -225,10 +317,17 @@ const autoScore = g => GRADES[g] ? GRADES[g][1] : "";
 const TEACH = [["theory","교직이론",6,12,"8과목 중 6과목"],["literacy","교직소양",4,8,"4과목 모두"],
   ["field","학교현장실습",1,0,"교육실습 · 필수"],["service","교육봉사활동",1,0,"교육실습 · 필수"],["subject","교과교육",3,8,"3과목 8학점"]];
 const BASIC = ["basic","전공 기본이수교과목",7,21,"8과목 중 7과목"];
-const DOTS = ["#a98fe0","#7fd0d6","#f3c969","#ef9ab4","#8db8f2"];
+const DOTS = ["#a98fe0","#7fd0d6","#f3c969","#ef9ab4","#8db8f2","#95d5b2","#f4a261","#b8a1d9"];
 const MAJOR_CATS = ["majorReq","majorSel"];
 const EXTRA = [["double","복수전공","hasDouble","doubleNeed","majDouble"],["minor","부전공","hasMinor","minorNeed","majMinor"]];
 const COURSE_DEFAULT = { major: "", teach: "", basic: false, grade: "", score: "", sem: "", done: false };
+const DAYS = ["월","화","수","목","금"];
+const MAX_PERIOD = 12;
+const periodTime = p => {
+  const h = 8 + p;
+  return String(h).padStart(2, "0") + ":00~" + String(h).padStart(2, "0") + ":50";
+};
+
 const $ = id => document.getElementById(id);
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const pad = n => String(n).padStart(2, "0");
@@ -239,13 +338,18 @@ function defaults() {
     total: 120, overflow: true, hasDouble: false, hasMinor: false, doubleNeed: 30, minorNeed: 20,
     req: Object.fromEntries(CATS.map(c => [c[0], c[2]])),
     sems: [1,2,3,4].flatMap(y => [1,2].map(s => ({ id: y + "-" + s, name: y + "학년 " + s + "학기" }))),
-    courses: [], events: []
+    courses: [], events: [], timetable: []
   };
 }
 function clean(data) {
   if (!data || !Array.isArray(data.courses) || !Array.isArray(data.events) || !Array.isArray(data.sems)) throw new Error("형식 오류");
   const base = defaults();
-  return { ...base, ...data, req: { ...base.req, ...data.req }, courses: data.courses.map(c => { const x = { ...COURSE_DEFAULT, ...c }; if (x.done && x.score === "") x.score = autoScore(x.grade); return x; }) };
+  return {
+    ...base, ...data,
+    req: { ...base.req, ...data.req },
+    timetable: Array.isArray(data.timetable) ? data.timetable : [],
+    courses: data.courses.map(c => { const x = { ...COURSE_DEFAULT, ...c }; if (x.done && x.score === "") x.score = autoScore(x.grade); return x; })
+  };
 }
 let state = defaults();
 try { const saved = localStorage.getItem(KEY); if (saved) state = clean(JSON.parse(saved)); } catch (e) {}
@@ -263,6 +367,23 @@ function el(tag, props, ...kids) {
 const delBtn = fn => el("button", { className: "x", textContent: "✕", title: "삭제", onclick: fn });
 const empty = text => el("li", { className: "sub", textContent: text });
 const catName = id => (CATS.find(c => c[0] === id) || [0, "기타"])[1];
+
+/* 페이지 전환 */
+let activePage = localStorage.getItem(KEY + ".page") || "grad";
+function showPage(page) {
+  if (!["grad", "calendar", "timetable"].includes(page)) page = "grad";
+  activePage = page;
+  try { localStorage.setItem(KEY + ".page", page); } catch (e) {}
+  $("page-grad").hidden = page !== "grad";
+  $("page-calendar").hidden = page !== "calendar";
+  $("page-timetable").hidden = page !== "timetable";
+  document.querySelectorAll(".page-nav button").forEach(b => {
+    b.className = b.dataset.page === page ? "on" : "";
+  });
+}
+document.querySelectorAll(".page-nav button").forEach(b => {
+  b.onclick = () => showPage(b.dataset.page);
+});
 
 /* 학기 정렬 (1학기 < 여름 계절학기 < 2학기 < 겨울 계절학기) */
 function semOrder(s) {
@@ -404,7 +525,6 @@ function fillSems() {
   $("cSem").value = state.sems.some(s => s.id === current) ? current : mode === "cart" ? "" : state.sems[0].id;
 }
 const majorOf = c => c.major || (MAJOR_CATS.includes(c.cat) ? "main" : "");
-// 복수전공·부전공 과목은 본전공 영역과 기본이수에 넣지 않습니다.
 function setMajor(course, value) {
   course.major = value === "main" ? "" : value;
   if (value === "double" || value === "minor") { course.cat = "free"; course.basic = false; state[EXTRA.find(x => x[0] === value)[2]] = true; }
@@ -510,7 +630,6 @@ function dday(date) {
   return n === 0 ? "D-DAY" : n > 0 ? "D-" + n : "D+" + -n;
 }
 const colorOf = ev => /^#[0-9a-f]{6}$/i.test(ev.color) ? ev.color : DOTS[Math.max(0, state.events.indexOf(ev)) % DOTS.length];
-// 밝은 색에는 어두운 글씨를 씁니다.
 const inkOf = hex => [1, 3, 5].reduce((s, i, n) => s + parseInt(hex.slice(i, i + 2), 16) * [.299, .587, .114][n], 0) > 170 ? "#2b2838" : "#fff";
 function eventItem(ev) {
   const dot = el("input", { type: "color", value: colorOf(ev), title: "색상 바꾸기", onchange: e => { ev.color = e.target.value; update(); } });
@@ -554,7 +673,147 @@ function renderCalendar() {
   $("upcoming").replaceChildren(...(next.length ? next.map(eventItem) : [empty("예정된 일정 없음")]));
 }
 
-function render() { $("overflow").checked = state.overflow; EXTRA.forEach(x => $(x[2]).checked = state[x[2]]); renderGpa(); renderReqs(); renderTeach(); renderCourses(); renderCalendar(); }
+/* 시간표 */
+let ttEditing = null;
+let ttCurrentSem = localStorage.getItem(KEY + ".ttSem") || "";
+function ensureTtSem() {
+  if (!state.sems.some(s => s.id === ttCurrentSem)) ttCurrentSem = state.sems[0] ? state.sems[0].id : "";
+  return ttCurrentSem;
+}
+function fillTtControls() {
+  ensureTtSem();
+  const makeOpts = () => state.sems.map(s => el("option", { value: s.id, textContent: s.name }));
+  $("ttSem").replaceChildren(...makeOpts());
+  $("ttViewSem").replaceChildren(...makeOpts());
+  $("ttSem").value = ttCurrentSem;
+  $("ttViewSem").value = ttCurrentSem;
+
+  if (!$("ttStart").options.length) {
+    for (let p = 1; p <= MAX_PERIOD; p++) {
+      const label = p + "교시 (" + periodTime(p) + ")";
+      $("ttStart").append(el("option", { value: p, textContent: label }));
+      $("ttEnd").append(el("option", { value: p, textContent: label }));
+    }
+    $("ttStart").value = "1";
+    $("ttEnd").value = "2";
+  }
+  if (!$("ttSwatches").children.length) {
+    DOTS.forEach(c => {
+      const sw = el("button", { type: "button", className: "tt-swatch", title: c, onclick: () => { $("ttColor").value = c; syncSwatches(); } });
+      sw.style.background = c;
+      sw.dataset.color = c;
+      $("ttSwatches").append(sw);
+    });
+    syncSwatches();
+  }
+}
+function syncSwatches() {
+  const cur = $("ttColor").value.toLowerCase();
+  document.querySelectorAll(".tt-swatch").forEach(sw => {
+    sw.className = "tt-swatch" + (sw.dataset.color.toLowerCase() === cur ? " on" : "");
+  });
+}
+function resetTtForm() {
+  ttEditing = null;
+  $("ttName").value = $("ttRoom").value = $("ttProf").value = "";
+  $("ttSubmit").textContent = "시간표에 추가";
+  $("ttCancel").hidden = true;
+}
+function startTtEdit(item) {
+  ttEditing = item.id;
+  ttCurrentSem = item.sem;
+  $("ttSem").value = item.sem;
+  $("ttViewSem").value = item.sem;
+  $("ttName").value = item.name;
+  $("ttDay").value = String(item.day);
+  $("ttStart").value = String(item.start);
+  $("ttEnd").value = String(item.end);
+  $("ttRoom").value = item.room || "";
+  $("ttProf").value = item.prof || "";
+  $("ttColor").value = item.color || DOTS[0];
+  syncSwatches();
+  $("ttSubmit").textContent = "수정 저장";
+  $("ttCancel").hidden = false;
+  $("ttName").focus();
+}
+function renderTimetable() {
+  fillTtControls();
+  const semObj = state.sems.find(s => s.id === ttCurrentSem);
+  $("ttHeading").textContent = (semObj ? semObj.name + " " : "") + "주간 시간표";
+  const items = state.timetable.filter(x => x.sem === ttCurrentSem);
+  const maxUsed = items.reduce((m, x) => Math.max(m, Number(x.end) || 1), 8);
+  const lastPeriod = Math.min(MAX_PERIOD, Math.max(8, maxUsed));
+
+  const thead = el("thead", null, el("tr", null, el("th", { className: "time-col", textContent: "교시" }), ...DAYS.map(d => el("th", { textContent: d }))));
+  const tbody = el("tbody");
+  const covered = new Set();
+
+  for (let p = 1; p <= lastPeriod; p++) {
+    const tr = el("tr");
+    tr.append(el("th", { className: "time-col" },
+      el("div", { className: "tt-period", textContent: p + "교시" }),
+      el("div", { className: "tt-time", textContent: periodTime(p) })));
+
+    for (let d = 0; d < 5; d++) {
+      const key = d + "-" + p;
+      if (covered.has(key)) continue;
+      const item = items.find(x => Number(x.day) === d && Number(x.start) === p);
+      if (item) {
+        const span = Math.max(1, Math.min(lastPeriod, Number(item.end)) - Number(item.start) + 1);
+        for (let k = p + 1; k < p + span; k++) covered.add(d + "-" + k);
+        const bg = /^#[0-9a-f]{6}$/i.test(item.color) ? item.color : DOTS[0];
+        const cell = el("div", {
+          className: "tt-cell",
+          title: "클릭해서 수정",
+          onclick: () => startTtEdit(item)
+        }, el("strong", { textContent: item.name }));
+        const meta = [item.room, item.prof].filter(Boolean).join(" · ");
+        if (meta) cell.append(el("span", { textContent: meta }));
+        cell.style.background = bg;
+        cell.style.color = inkOf(bg);
+        const td = el("td", { rowSpan: span }, cell);
+        tr.append(td);
+      } else {
+        tr.append(el("td"));
+      }
+    }
+    tbody.append(tr);
+  }
+  $("ttTable").replaceChildren(thead, tbody);
+
+  $("ttListMeta").textContent = "등록된 강의 " + items.length + "개";
+  const sorted = [...items].sort((a, b) => Number(a.day) - Number(b.day) || Number(a.start) - Number(b.start));
+  $("ttList").replaceChildren(...(sorted.length ? sorted.map(item => {
+    const dot = el("span", { className: "tt-dot" });
+    dot.style.background = /^#[0-9a-f]{6}$/i.test(item.color) ? item.color : DOTS[0];
+    const pText = item.start === item.end ? item.start + "교시" : item.start + "~" + item.end + "교시";
+    const tText = periodTime(item.start).split("~")[0] + "~" + periodTime(item.end).split("~")[1];
+    const subParts = [DAYS[item.day] + " " + pText + " (" + tText + ")", item.room, item.prof].filter(Boolean);
+    return el("li", { className: "tt-list-item" }, dot,
+      el("div", { className: "name" },
+        el("div", { textContent: item.name }),
+        el("div", { className: "sub", textContent: subParts.join(" · ") })),
+      el("button", { className: "x", textContent: "✎", title: "수정", onclick: () => startTtEdit(item) }),
+      delBtn(() => {
+        if (confirm("'" + item.name + "' 강의를 시간표에서 삭제할까요?")) {
+          state.timetable = state.timetable.filter(x => x.id !== item.id);
+          if (ttEditing === item.id) resetTtForm();
+          update();
+        }
+      }));
+  }) : [empty("등록된 강의가 없습니다.")]));
+}
+
+function render() {
+  $("overflow").checked = state.overflow;
+  EXTRA.forEach(x => $(x[2]).checked = state[x[2]]);
+  renderGpa();
+  renderReqs();
+  renderTeach();
+  renderCourses();
+  renderCalendar();
+  renderTimetable();
+}
 
 $("cCat").append(...CATS.map(([id, name]) => el("option", { value: id, textContent: name })));
 $("cTeach").append(el("option", { value: "", textContent: "교직 아님" }), ...TEACH.map(t => el("option", { value: t[0], textContent: t[1] })));
@@ -614,13 +873,72 @@ $("overflow").onchange = e => { state.overflow = e.target.checked; update(); };
 $("openAll").onclick = () => { closed.clear(); saveClosed(); renderCourses(); };
 $("closeAll").onclick = () => { closed = new Set(state.sems.map(s => s.id)); saveClosed(); renderCourses(); };
 
+/* 시간표 이벤트 */
+$("ttStart").onchange = () => {
+  if (Number($("ttEnd").value) < Number($("ttStart").value)) $("ttEnd").value = $("ttStart").value;
+};
+$("ttEnd").onchange = () => {
+  if (Number($("ttEnd").value) < Number($("ttStart").value)) $("ttStart").value = $("ttEnd").value;
+};
+$("ttColor").oninput = syncSwatches;
+$("ttViewSem").onchange = e => {
+  ttCurrentSem = e.target.value;
+  $("ttSem").value = ttCurrentSem;
+  try { localStorage.setItem(KEY + ".ttSem", ttCurrentSem); } catch (err) {}
+  renderTimetable();
+};
+$("ttSem").onchange = e => {
+  ttCurrentSem = e.target.value;
+  $("ttViewSem").value = ttCurrentSem;
+  try { localStorage.setItem(KEY + ".ttSem", ttCurrentSem); } catch (err) {}
+  renderTimetable();
+};
+$("ttCancel").onclick = resetTtForm;
+$("ttClearSem").onclick = () => {
+  const semObj = state.sems.find(s => s.id === ttCurrentSem);
+  if (!confirm((semObj ? semObj.name : "현재 학기") + " 시간표의 모든 강의를 비울까요?")) return;
+  state.timetable = state.timetable.filter(x => x.sem !== ttCurrentSem);
+  resetTtForm();
+  update();
+};
+$("ttForm").onsubmit = e => {
+  e.preventDefault();
+  const name = $("ttName").value.trim();
+  if (!name) return;
+  const sem = $("ttSem").value;
+  const day = Number($("ttDay").value);
+  let start = Number($("ttStart").value);
+  let end = Number($("ttEnd").value);
+  if (end < start) [start, end] = [end, start];
+  const conflict = state.timetable.find(x =>
+    x.id !== ttEditing && x.sem === sem && Number(x.day) === day &&
+    !(Number(x.end) < start || Number(x.start) > end)
+  );
+  if (conflict) {
+    alert("'" + conflict.name + "' 강의와 시간이 겹칩니다. 요일이나 교시를 확인해 주세요.");
+    return;
+  }
+  const data = {
+    sem, name, day, start, end,
+    room: $("ttRoom").value.trim(),
+    prof: $("ttProf").value.trim(),
+    color: $("ttColor").value
+  };
+  const old = state.timetable.find(x => x.id === ttEditing);
+  if (old) Object.assign(old, data);
+  else state.timetable.push({ id: uid(), ...data });
+  ttCurrentSem = sem;
+  try { localStorage.setItem(KEY + ".ttSem", ttCurrentSem); } catch (err) {}
+  resetTtForm();
+  update();
+  $("ttName").focus();
+};
+
 /* 계절학기 / 학기 추가 폼 제어 */
 $("addSem").onclick = () => {
   const form = $("addSemForm");
   form.hidden = !form.hidden;
-  if (!form.hidden) {
-    $("semYear").focus();
-  }
+  if (!form.hidden) $("semYear").focus();
 };
 $("semTerm").onchange = () => {
   const isCustom = $("semTerm").value === "custom";
@@ -666,7 +984,7 @@ $("importFile").onchange = async e => {
   if (!file) return;
   try {
     const data = clean(JSON.parse(await file.text()));
-    if (confirm("현재 데이터를 백업 파일 내용으로 바꿀까요?")) { state = data; resetForm(); update(); }
+    if (confirm("현재 데이터를 백업 파일 내용으로 바꿀까요?")) { state = data; resetForm(); resetTtForm(); update(); }
   } catch (err) { alert("올바른 백업 파일이 아닙니다."); }
   e.target.value = "";
 };
@@ -691,7 +1009,7 @@ async function push() {
     if (user && user.uid === id && JSON.stringify(state) === json) { meta.dirty = false; saveMeta(); status("✅ 서버에 저장됨"); }
   } catch (e) { status("서버 저장 실패: " + (e.code || e.message), true); }
 }
-function apply(data) { state = data; save(); resetForm(); render(); }
+function apply(data) { state = data; save(); resetForm(); resetTtForm(); render(); }
 
 function onRemote(snap) {
   const remote = snap.exists() ? clean(JSON.parse(snap.data().json)) : null;
@@ -703,7 +1021,7 @@ function onRemote(snap) {
   }
   if (meta.owner && meta.owner !== user.uid) { apply(defaults()); meta.dirty = false; }
   const mine = meta.owner === user.uid;
-  const hasLocal = state.courses.length || state.events.length;
+  const hasLocal = state.courses.length || state.events.length || state.timetable.length;
   let upload = !remote;
   if (remote && differs) {
     if (hasLocal && (!mine || meta.dirty)) {
@@ -727,7 +1045,6 @@ async function pull() {
   } catch (e) { if (user && user.uid === id) status("불러오기 실패: " + (e.code || e.message), true); }
   finally { clearTimeout(slow); if (pulling === id) pulling = null; }
 }
-// 다른 기기에서 바꾼 내용은 화면으로 돌아올 때 다시 불러옵니다.
 document.addEventListener("visibilitychange", () => { if (!document.hidden) pull(); });
 window.addEventListener("online", pull);
 
@@ -778,11 +1095,12 @@ $("logout").onclick = async () => {
   if (meta.dirty && !confirm("서버에 저장되지 않은 변경이 있습니다. 로그아웃하면 사라집니다. 계속할까요?")) return;
   const loaded = ready;
   await cloud.au.signOut(cloud.auth);
-  if (loaded) { // 공용 PC를 위해 이 기기의 내용은 지움
+  if (loaded) {
     meta = { owner: "", dirty: false }; saveMeta(); apply(defaults());
   }
 };
 
+showPage(activePage);
 setMode("done");
 render();
 initSync();
